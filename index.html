@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spare parts network planner</title>
+<meta name="claude:search" content="Planning app for a spare parts supply network with a left sidebar for data upload, solver settings, a run button and a vertical page menu. Users edit suppliers, distribution centers, customers, costs and travel times, run an optimization engine in the browser, and read results as cost charts, an (s, S) policy table, a route table, a network flow diagram per period and stock charts per customer. Similar to a Streamlit dashboard or a supply chain planning tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1117);--sb:light-dark(#f0f2f6,#262730);--ink:light-dark(#31333f,#fafafa);--mute:light-dark(#6b6f80,#a3a8b8);--line:light-dark(#e1e4ea,#3a3d4a);--soft:light-dark(#f7f8fa,#1a1c24);--red:light-dark(#c8323f,#ff6b74);--b1:light-dark(#0068c9,#4da3f0);--b2:light-dark(#83c9ff,#83c9ff);--r1:light-dark(#ff2b2b,#ff6b6b);--r2:light-dark(#ffabab,#ffabab);--tl:light-dark(#29b09d,#3cc8b4);--or:light-dark(#f08a1c,#ffa54a);--gr:light-dark(#1a8f3a,#5ad17a);--ok:light-dark(#1a7f4b,#5ad17a);--warn:light-dark(#fff4f4,#2b1719)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
+@media(min-width:900px){.app{grid-template-columns:290px minmax(0,1fr)}aside{position:sticky;top:0;height:100vh;overflow-y:auto}}
+aside{background:var(--sb);padding:22px 20px 30px}
+aside h2{font-size:19px;font-weight:600;margin:18px 0 10px}
+.brand{font-weight:700;font-size:18px;margin:0 0 8px}
+.menu{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:6px}
+aside label{display:block;font-size:14px;margin:12px 0 4px}
+aside .val{color:var(--red);font-size:13px}
+input,select{font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+input[type=range]{padding:0;accent-color:var(--red);border:0;background:transparent}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--b1);outline-offset:1px}
+.drop{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:12px}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:500;cursor:pointer}
+.btn.run{width:100%;background:var(--red);border-color:var(--red);color:#fff;font-weight:600;margin-top:16px}
+.btn.run:disabled{opacity:.55;cursor:default}
+.btn.small{min-height:36px;font-size:14px}
+.using{font-size:13px;color:var(--mute);margin-top:8px;overflow-wrap:anywhere}
+.using b{color:var(--ink);font-weight:600}
+.menu{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.menu a{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500}
+.menu a:hover{background:light-dark(#e4e7ee,#30323d)}
+.menu a.on{background:var(--bg);color:var(--red);box-shadow:inset 3px 0 0 var(--red)}
+.menu a .dot{width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:auto}
+.menu svg{width:18px;height:18px;flex:none}
+main{padding:30px clamp(16px,4vw,56px) 70px;max-width:1300px}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.08;font-weight:700;margin:0 0 6px}
+.lead{color:var(--mute);font-size:14px;margin:0 0 14px}
+h3{font-size:24px;font-weight:600;margin:28px 0 10px;line-height:1.15}
+h4{font-size:16px;font-weight:600;margin:16px 0 6px}
+.status{position:sticky;top:0;z-index:4;background:var(--bg);box-shadow:0 6px 10px -8px rgba(0,0,0,.25);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:14px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.steps span{padding:2px 10px;border-radius:14px;border:1px solid var(--line);color:var(--mute);font-size:13px}
+.steps span.now{border-color:var(--red);color:var(--red);font-weight:600}
+.steps span.done{background:var(--b1);border-color:var(--b1);color:#fff}
+.prog{flex:1 1 160px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--red);width:0}
+.view{display:none}.view.on{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:6px 0 18px}
+.kpi span{display:block;font-size:14px;color:var(--mute)}
+.kpi b{display:block;font-size:clamp(26px,3vw,34px);font-weight:400;line-height:1.2;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
+@media(min-width:1250px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+.tw{border:1px solid var(--line);border-radius:8px;overflow:auto}
+th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:right;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+th{font-weight:400;color:var(--mute);background:var(--soft)}
+th:first-child,td:first-child{text-align:left}
+td.l,th.l{text-align:left}
+td input{min-width:80px;padding:5px 7px;text-align:right;border-color:transparent;background:transparent}
+td input:hover{border-color:var(--line)}
+td input.id{text-align:left;min-width:60px}
+td .x{min-height:34px;min-width:34px;border:0;background:transparent;color:var(--red);cursor:pointer;font-size:18px}
+details.sec{border:1px solid var(--line);border-radius:8px;margin:12px 0}
+details.sec>summary{cursor:pointer;min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px}
+details.sec>summary::before{content:"›";display:inline-block;transition:transform .15s}
+details.sec[open]>summary::before{transform:rotate(90deg)}
+details.sec>div{padding:4px 16px 16px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin:4px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend i.ln{height:3px;width:18px;vertical-align:3px}
+svg.ch{width:100%;height:auto;display:block}
+svg.ch text{font:12px "Source Sans 3",sans-serif;fill:var(--mute)}
+svg.ch text.n{fill:#fff;font-weight:600;font-size:12px}
+.flag{border-left:4px solid var(--red);background:var(--warn);padding:10px 14px;margin:12px 0;border-radius:0 8px 8px 0;font-size:15px}
+.note{font-size:14px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.chips button{min-height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.chips button.on{background:var(--red);border-color:var(--red);color:#fff}
+.empty{padding:50px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:8px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--red);font-weight:600}
+.stale{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--red);color:#fff;margin-left:6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.errs{color:var(--red);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+<div class="brand">Spare-parts planner</div>
+<nav class="menu" id="menu" aria-label="Pages"></nav>
+<h2>1. Data</h2>
+<div class="drop"><label class="btn small" for="file" style="display:inline-flex;align-items:center;margin:0">Upload</label><input id="file" type="file" accept=".xlsx,.xls" hidden>
+<div class="note" style="margin-top:6px">Excel input file · XLSX</div></div>
+<div class="using">Using:<br><b id="fname"></b></div>
+<button class="btn small" id="reset" type="button" style="margin-top:8px">Back to the team data</button>
+<h2>2. Settings</h2>
+<label for="s-solver">Solver</label><select id="s-solver" disabled><option>HiGHS</option></select>
+<label for="s-time_limit">Time limit (seconds) <span class="val" id="tlv"></span></label><input id="s-time_limit" data-s="time_limit" type="range" min="10" max="900" step="10">
+<label for="s-gap">MIP gap (0 = prove optimal)</label><input id="s-gap" data-s="gap" type="number" min="0" max="1" step="0.01" inputmode="decimal">
+<label for="p-K_setup">Setup cost K per order</label><input id="p-K_setup" data-p="K_setup" type="number" min="0" step="100" inputmode="decimal">
+<label for="s-delta">DELTA (widen the s, S range around Z-F)</label><input id="s-delta" data-s="delta" type="number" min="0" step="1" inputmode="numeric">
+<label for="s-zf_demand">Z-F demand model</label><select id="s-zf_demand" data-s="zf_demand"><option value="paper">paper: n_c × Poisson(λh)</option><option value="pooled">pooled: Poisson(n_c λh)</option></select>
+<label for="s-home_mode">Home DC</label><select id="s-home_mode" data-s="home_mode"><option value="model">model: chosen by the model</option><option value="nearest">nearest: nearest DC (fast)</option></select>
+<label for="s-seed">Seed (random travel times)</label><input id="s-seed" data-s="seed" type="number" step="1" inputmode="numeric">
+<button class="btn run" id="run" type="button">Run model</button>
+<button class="btn" id="stop" type="button" hidden style="width:100%;margin-top:8px">Stop</button>
+</aside>
+<main>
+<h1>Spare-parts supply chain · MILP (T, s, S)</h1>
+<p class="lead">Model V5: endogenous route choice, backup DC, capacity-driven DC priority, optimal (s, S) (Zheng-Federgruen + MILP). The algorithm runs in your browser with HiGHS.</p>
+<div class="status" id="status">Ready. Results below are from the latest run.</div>
+<section class="view" id="v-input">
+<p>Edit any cell, then press <b>Run model</b> (the source file is not overwritten).</p>
+<div class="errs" id="inErr"></div>
+<div id="inBody"></div>
+</section>
+<section class="view" id="v-results"><div id="reBody"></div></section>
+<section class="view" id="v-network"><div id="neBody"></div></section>
+<section class="view" id="v-inventory"><div id="ivBody"></div></section>
+<section class="view" id="v-log"><div id="lgBody"></div></section>
+</main>
+</div>
+
+<script type="text/plain" id="engine-src"># =====================================================================
+#  Spare-parts planner engine: (T, s, S) MILP, V5 (optimal s, S per customer)
+#  Port of the team Colab notebook "MILP with s S" (V2 route hold, V4 DC priority,
+#  BACKUP DC, V5-sS Zheng-Federgruen range + integer s, S) to numpy + scipy.
+#  PuLP is replaced by a small linear-expression layer; the solver is HiGHS through
+#  scipy.optimize.milp, so the same file runs in Pyodide (browser) and in CPython.
+#
+#  Entry point: run(data, settings, report=None) -> dict (JSON-safe)
+# =====================================================================
+import math
+import time
+import numpy as np
+from scipy.optimize import milp, LinearConstraint, Bounds
+from scipy.sparse import coo_matrix
+
+INF = math.inf
+
+
+# ---------------------------------------------------------------------
+# Minimal linear modelling layer (replaces PuLP)
+# ---------------------------------------------------------------------
+class E:
+    """Linear expression: sum t[k] * x_k + c."""
+    __slots__ = ("t", "c")
+
+    def __init__(self, t=None, c=0.0):
+        self.t = t if t is not None else {}
+        self.c = c
+
+    def copy(self):
+        return E(dict(self.t), self.c)
+
+    def __add__(self, o):
+        r = self.copy()
+        if isinstance(o, E):
+            for k, v in o.t.items():
+                r.t[k] = r.t.get(k, 0.0) + v
+            r.c += o.c
+        else:
+            r.c += o
+        return r
+
+    __radd__ = __add__
+
+    def __neg__(self):
+        return E({k: -v for k, v in self.t.items()}, -self.c)
+
+    def __sub__(self, o):
+        return self + (-o)
+
+    def __rsub__(self, o):
+        return (-self) + o
+
+    def __mul__(self, k):
+        return E({i: v * k for i, v in self.t.items()}, self.c * k)
+
+    __rmul__ = __mul__
+
+    def __le__(self, o):
+        return ("<=", self - o)
+
+    def __ge__(self, o):
+        return (">=", self - o)
+
+    def __eq__(self, o):
+        return ("==", self - o)
+
+    __hash__ = object.__hash__
+
+
+def lpSum(items):
+    r = E()
+    for x in items:
+        if isinstance(x, E):
+            for k, v in x.t.items():
+                r.t[k] = r.t.get(k, 0.0) + v
+            r.c += x.c
+        else:
+            r.c += x
+    return r
+
+
+class Model:
+    def __init__(self):
+        self.lb, self.ub, self.integ, self.cat = [], [], [], []
+        self.rows = []
+        self.obj = E()
+        self.x = None
+
+    def var(self, lb=0.0, ub=INF, cat="C"):
+        i = len(self.lb)
+        if cat == "B":
+            lb, ub = 0.0, 1.0
+        self.lb.append(float(lb))
+        self.ub.append(float(ub))
+        self.integ.append(0 if cat == "C" else 1)
+        self.cat.append(cat)
+        return E({i: 1.0})
+
+    def __iadd__(self, con):
+        sense, e = con
+        if sense == "<=":
+            lo, hi = -INF, -e.c
+        elif sense == ">=":
+            lo, hi = -e.c, INF
+        else:
+            lo, hi = -e.c, -e.c
+        self.rows.append((e.t, lo, hi))
+        return self
+
+    def val(self, e):
+        if not isinstance(e, E):
+            return float(e)
+        return float(sum(self.x[k] * v for k, v in e.t.items()) + e.c)
+
+    def solve(self, time_limit, gap):
+        n = len(self.lb)
+        ri, ci, vv, lo, hi = [], [], [], [], []
+        for r, (t, l, h) in enumerate(self.rows):
+            for k, v in t.items():
+                if v != 0.0:
+                    ri.append(r)
+                    ci.append(k)
+                    vv.append(v)
+            lo.append(l)
+            hi.append(h)
+        A = coo_matrix((vv, (ri, ci)), shape=(len(self.rows), n)).tocsr()
+        c = np.zeros(n)
+        for k, v in self.obj.t.items():
+            c[k] = v
+        res = milp(c, constraints=LinearConstraint(A, np.array(lo), np.array(hi)),
+                   integrality=np.array(self.integ), bounds=Bounds(np.array(self.lb), np.array(self.ub)),
+                   options={"time_limit": float(time_limit), "mip_rel_gap": float(gap), "disp": False})
+        if res.x is not None:
+            self.x = res.x
+        return res
+
+
+# ---------------------------------------------------------------------
+# Probability helpers (same as Colab Cell 2)
+# ---------------------------------------------------------------------
+def poisson_k_star(lam_h, alpha):
+    """Smallest k* >= 0 such that P(X <= k*) >= alpha for X ~ Poisson(lam_h)."""
+    if not (0.0 <= alpha < 1.0):
+        raise ValueError(f"alpha_c must be in [0, 1), got {alpha}")
+    p_term = math.exp(-lam_h)
+    cdf = p_term
+    k = 0
+    while cdf < alpha and p_term > 1e-15:
+        k += 1
+        p_term *= lam_h / k
+        cdf += p_term
+    return k
+
+
+def _pois_pmf(mu, tail=1e-12):
+    if mu <= 0:
+        return [1.0]
+    out, j, cdf = [], 0, 0.0
+    while True:
+        pj = math.exp(-mu + j * math.log(mu) - math.lgamma(j + 1))
+        out.append(pj)
+        cdf += pj
+        if j > mu and 1.0 - cdf < tail:
+            return out
+        j += 1
+
+
+def run(data, settings, report=None):
+    t_start = time.time()
+
+    def say(stage, **kw):
+        if report is not None:
+            report(stage, kw)
+
+    S_ = dict(seed=42, delta=3, zf_demand="paper", enforce_alpha=True, home_mode="nearest",
+              time_limit=120, gap=0.0, fix_k=True)
+    S_.update(settings or {})
+    warnings = []
+
+    # ---------------- Cell 2: data ----------------
+    par = data["params"]
+    T_hours = float(par["T"])
+    lam = float(par["lam"])
+    Omega = float(par["Omega"])
+    epsilon = float(par.get("epsilon", 1.0))
+    K_SETUP = float(par.get("K_setup", 2000.0))
+    nP = int(par["periods"])
+
+    M = [str(s["id"]) for s in data["suppliers"]]
+    D = [str(d["id"]) for d in data["dcs"]]
+    C = [str(c["id"]) for c in data["customers"]]
+    P = [f"P{i + 1}" for i in range(nP)]
+    if not M or not D or not C or nP < 1:
+        raise ValueError("Need at least one supplier, one DC, one customer and one period.")
+    R = [(m, d) for m in M for d in D]
+    r_name = {r: f"{r[0]}_{r[1]}" for r in R}
+
+    Sup = {s["id"]: float(s["Sup"]) for s in data["suppliers"]}
+    gamma_order = {s["id"]: float(s["gamma_order"]) for s in data["suppliers"]}
+    Cap = {d["id"]: float(d["Cap"]) for d in data["dcs"]}
+    gamma_invent_d = {d["id"]: float(d["gamma_invent"]) for d in data["dcs"]}
+    J0 = {d["id"]: float(d["J0"]) for d in data["dcs"]}
+    n_c = {c["id"]: int(c["n"]) for c in data["customers"]}
+    alpha_c = {c["id"]: float(c["alpha"]) for c in data["customers"]}
+    gamma_invent_c = {c["id"]: float(c["gamma_invent"]) for c in data["customers"]}
+    gamma_down = {c["id"]: float(c["gamma_down"]) for c in data["customers"]}
+    I0 = {c["id"]: float(c["I0"]) for c in data["customers"]}
+
+    tr, tmin, tmax = data["trans"], data["tt_min"], data["tt_max"]
+    gamma_trans_md = {(m, d): float(tr[d][m]) for m in M for d in D}
+    gamma_trans_dc = {(d, c): float(tr[d][c]) for d in D for c in C}
+
+    tt_mean_dc = {(d, c): 0.5 * (float(tmin[d][c]) + float(tmax[d][c])) for d in D for c in C}
+    fb_list = {c: sorted(D, key=lambda d: tt_mean_dc[d, c]) for c in C}
+    fb_rank = {(c, d): fb_list[c].index(d) for c in C for d in D}
+    HOME_DC_MODE = S_["home_mode"]
+    HOME_FIX = {}
+    if HOME_DC_MODE != "model":
+        for c in C:
+            home = min(D, key=lambda d: tt_mean_dc[d, c])
+            for p in P:
+                for d in D:
+                    HOME_FIX[c, d, p] = 1 if d == home else 0
+
+    # Uniform travel times, same seeded draw order as the notebook
+    rng = np.random.default_rng(int(S_["seed"]))
+    TT_md = {(m, d, p): float(rng.uniform(float(tmin[d][m]), float(tmax[d][m])))
+             for p in P for m in M for d in D}
+    TT_dc = {(d, c, p): float(rng.uniform(float(tmin[d][c]), float(tmax[d][c])))
+             for p in P for d in D for c in C}
+    L = {(c, r, p): TT_md[r[0], r[1], p] + TT_dc[r[1], c, p] for c in C for r in R for p in P}
+
+    def N_of(c, h):
+        return float(n_c[c] * poisson_k_star(lam * h, alpha_c[c]))
+
+    N1 = {(c, r): N_of(c, T_hours + L[c, r, P[0]]) for c in C for r in R}
+    N2 = {}
+    for i in range(1, len(P)):
+        p, pp = P[i], P[i - 1]
+        for c in C:
+            for rp in R:
+                for r in R:
+                    N2[c, p, rp, r] = N_of(c, T_hours - L[c, rp, pp] + L[c, r, p])
+    N_max = max(list(N1.values()) + list(N2.values()))
+
+    # ---------------- Phase 1: Zheng & Federgruen (1991) ----------------
+    say("phase1")
+    ZF_DEMAND = S_["zf_demand"]
+    ENFORCE_ALPHA = bool(S_["enforce_alpha"])
+    DELTA = int(S_["delta"])
+
+    def demand_pmf(c, hours):
+        if ZF_DEMAND == "paper":
+            base, n = _pois_pmf(lam * hours), int(n_c[c])
+            pmf = [0.0] * ((len(base) - 1) * n + 1)
+            for k_, pk in enumerate(base):
+                pmf[k_ * n] = pk
+            return pmf
+        return _pois_pmf(int(n_c[c]) * lam * hours)
+
+    def make_G(c, h):
+        pmf = demand_pmf(c, h)
+        ED = sum(j * pj for j, pj in enumerate(pmf))
+        hc, pc, a = gamma_invent_c[c], gamma_down[c], alpha_c[c]
+        cdf, acc = [], 0.0
+        for pj in pmf:
+            acc += pj
+            cdf.append(acc)
+        q_alpha = next((y for y, F in enumerate(cdf) if F >= a), len(pmf) - 1)
+        cache = {}
+
+        def G(y):
+            if y in cache:
+                return cache[y]
+            if ENFORCE_ALPHA and y < q_alpha:
+                val = INF
+            elif y < 0:
+                val = pc * (ED - y)
+            else:
+                over = sum((y - j) * pmf[j] for j in range(min(y, len(pmf))))
+                val = hc * over + pc * (ED - y + over)
+            cache[y] = val
+            return val
+        return G, q_alpha
+
+    def zheng_federgruen(c, h):
+        K = K_SETUP
+        G, q_alpha = make_G(c, h)
+        pT = demand_pmf(c, T_hours)
+        p0 = pT[0]
+        m_, Mc = [1.0 / (1.0 - p0)], [0.0]
+
+        def mM(j):
+            while len(m_) <= j:
+                k_ = len(m_)
+                m_.append(m_[0] * sum(pT[l] * m_[k_ - l] for l in range(1, min(k_, len(pT) - 1) + 1)))
+            while len(Mc) <= j:
+                Mc.append(Mc[-1] + m_[len(Mc) - 1])
+
+        def cost(s, S):
+            n_ = S - s
+            mM(n_)
+            return (K + sum(m_[j] * G(S - j) for j in range(n_))) / Mc[n_]
+
+        y = max(0, q_alpha) if ENFORCE_ALPHA else 0
+        while G(y + 1) < G(y):
+            y += 1
+        y_star = y
+        S, s = y_star, y_star
+        guard = 0
+        while True:
+            s -= 1
+            guard += 1
+            if cost(s, S) <= G(s) or guard > 10000:
+                break
+        S0, c0 = S, cost(s, S)
+        S = S0 + 1
+        guard = 0
+        while G(S) <= c0 and guard < 10000:
+            guard += 1
+            if cost(s, S) < c0:
+                S0 = S
+                while cost(s, S0) <= G(s + 1):
+                    s += 1
+                c0 = cost(s, S0)
+            S += 1
+        return s, S0, c0, y_star
+
+    L_min_c = {c: min(float(tmin[d][m]) + float(tmin[d][c]) for m in M for d in D) for c in C}
+    L_max_c = {c: max(float(tmax[d][m]) + float(tmax[d][c]) for m in M for d in D) for c in C}
+    h_min_c = {c: T_hours - L_max_c[c] + L_min_c[c] for c in C}
+    h_max_c = {c: T_hours + L_max_c[c] for c in C}
+
+    zf_lo, zf_hi, s_lb, s_ub, S_lb, S_ub = {}, {}, {}, {}, {}, {}
+    for c in C:
+        zf_lo[c] = zheng_federgruen(c, h_min_c[c])
+        zf_hi[c] = zheng_federgruen(c, h_max_c[c])
+        s_pair, S_pair = (zf_lo[c][0], zf_hi[c][0]), (zf_lo[c][1], zf_hi[c][1])
+        s_lb[c] = max(0, min(s_pair) - DELTA)
+        s_ub[c] = max(s_lb[c], max(s_pair) + DELTA)
+        S_lb[c] = max(min(S_pair) - DELTA, s_lb[c] + 1)
+        S_ub[c] = max(S_lb[c], max(S_pair) + DELTA, s_ub[c] + 1)
+    N_max_c = {c: max([N1[c, r] for r in R] + [N2[k] for k in N2 if k[0] == c]) for c in C}
+    low_S = [c for c in C if S_ub[c] < N_max_c[c]]
+    if low_S:
+        warnings.append(f"S upper bound is below the largest demand N for {', '.join(low_S)}: "
+                        "one order cannot cover N there, so shortages are forced.")
+    need = max(max(S_ub.values()), N_max)
+    if Omega < need:
+        warnings.append(f"Big-M Omega = {Omega:g} was below {need:g}; raised to {2 * need:g}.")
+        Omega = 2 * need
+
+    # ---------------- Phase 2: MILP (Colab Cell 3) ----------------
+    say("build")
+    FIX_K = bool(S_["fix_k"])
+    m = Model()
+
+    def v2(A, B, **kw):
+        return {a: {b: m.var(**kw) for b in B} for a in A}
+
+    def v3(A, B, Cc, **kw):
+        return {a: {b: {e: m.var(**kw) for e in Cc} for b in B} for a in A}
+
+    X_md = v3(M, D, P, cat="I")
+    X_dc = v3(D, C, P, cat="I")
+    Q = v2(C, P, cat="I")
+    I = v2(C, P, cat="I")
+    Ibar = v2(C, P, cat="I")
+    J = v2(D, P, cat="I")
+    Jbar = v2(D, P, cat="I")
+    K = v2(C, P, cat="I")
+    Y = v2(C, P, cat="B")
+    W = v2(C, P, cat="B")
+    Z = {c: {r: {p: m.var(cat="B") for p in P} for r in R} for c in C}
+    U = {c: {rp: {r: {p: m.var(0, 1) for p in P[1:]} for r in R} for rp in R} for c in C}
+    E_ = v3(D, C, P, cat="I")
+    B = v2(C, P, cat="B")
+    G = v3(C, D, P, cat="B")
+
+    zd = {(c, d, p): lpSum(Z[c][(mm, d)][p] for mm in M) for c in C for d in D for p in P}
+    fill = {(d, p): J[d][p] + lpSum(X_md[mm][d][p] for mm in M) for d in D for p in P}
+
+    FIXED = HOME_DC_MODE != "model"
+    if FIXED:
+        hm = dict(HOME_FIX)
+    else:
+        HOME = {c: {d: m.var(cat="B") for d in D} for c in C}
+        hm = {(c, d, p): HOME[c][d] for c in C for d in D for p in P}
+        for c in C:
+            m += lpSum(HOME[c][d] for d in D) == 1
+
+    sv = {c: m.var(s_lb[c], s_ub[c], cat="I") for c in C}
+    Sv = {c: m.var(S_lb[c], S_ub[c], cat="I") for c in C}
+    for c in C:
+        m += Sv[c] >= sv[c] + 1
+    S_bigM = dict(S_ub)
+    if FIX_K:
+        Om = {c: max(S_bigM[c], I0[c], N_max_c[c]) + epsilon for c in C}
+    else:
+        Om = {c: Omega for c in C}
+
+    Ntil = {}
+    for c in C:
+        Ntil[c, P[0]] = lpSum(N1[c, r] * Z[c][r][P[0]] for r in R)
+        for p in P[1:]:
+            Ntil[c, p] = lpSum(N2[c, p, rp, r] * U[c][rp][r][p] for rp in R for r in R)
+
+    Z_order = lpSum(gamma_order[mm] * X_md[mm][d][p] for mm in M for d in D for p in P)
+    Z_trans = (lpSum(gamma_trans_md[mm, d] * X_md[mm][d][p] for mm in M for d in D for p in P)
+               + lpSum(gamma_trans_dc[d, c] * X_dc[d][c][p] for d in D for c in C for p in P)
+               + lpSum(gamma_trans_dc[d, c] * E_[d][c][p] for d in D for c in C for p in P))
+    Z_invent = (lpSum(gamma_invent_c[c] * Ibar[c][p] for c in C for p in P)
+                + lpSum(gamma_invent_d[d] * Jbar[d][p] for d in D for p in P))
+    Z_down = lpSum(n_c[c] * gamma_down[c] * W[c][p] for c in C for p in P)
+    Z_setup = lpSum(K_SETUP * Y[c][p] for c in C for p in P)
+    m.obj = Z_order + Z_trans + Z_invent + Z_down + Z_setup
+
+    for i, p in enumerate(P):
+        last = i == len(P) - 1
+        pn = None if last else P[i + 1]
+        for c in C:
+            m += Ibar[c][p] == I[c][p] + Q[c][p] - Ntil[c, p] + K[c][p]
+            if not last:
+                m += I[c][pn] == Ibar[c][p]
+            m += I[c][p] <= sv[c] + Om[c] * (1 - Y[c][p])
+            m += I[c][p] >= sv[c] + epsilon - Om[c] * Y[c][p]
+            m += Q[c][p] <= Om[c] * Y[c][p]
+            m += Q[c][p] <= Sv[c] - I[c][p] + Om[c] * (1 - Y[c][p])
+            m += Q[c][p] >= Sv[c] - I[c][p] - Om[c] * (1 - Y[c][p])
+            m += Q[c][p] == lpSum(X_dc[d][c][p] + E_[d][c][p] for d in D)
+            if FIX_K:
+                m += K[c][p] <= Ntil[c, p] - I[c][p] - Q[c][p] + Om[c] * (1 - W[c][p])
+            m += K[c][p] <= Om[c] * W[c][p]
+            m += lpSum(Z[c][r][p] for r in R) == 1
+            if i > 0:
+                for r in R:
+                    m += Z[c][r][p] - Z[c][r][P[i - 1]] <= Y[c][p]
+                    m += Z[c][r][P[i - 1]] - Z[c][r][p] <= Y[c][p]
+            else:
+                for d in D:
+                    m += zd[c, d, p] >= hm[c, d, p] - Y[c][p]
+            m += B[c][p] <= Y[c][p]
+            if i > 0:
+                pp = P[i - 1]
+                for rp in R:
+                    for r in R:
+                        m += U[c][rp][r][p] <= Z[c][rp][pp]
+                        m += U[c][rp][r][p] <= Z[c][r][p]
+                        m += U[c][rp][r][p] >= Z[c][rp][pp] + Z[c][r][p] - 1
+            for d in D:
+                m += X_dc[d][c][p] <= S_bigM[c] * zd[c, d, p]
+            m += lpSum(G[c][d][p] for d in D) == B[c][p]
+            m += lpSum(E_[d][c][p] for d in D) >= B[c][p]
+            for d in D:
+                m += E_[d][c][p] <= S_bigM[c] * G[c][d][p]
+                m += G[c][d][p] <= 1 - zd[c, d, p]
+                m += (J[d][p] + lpSum(X_md[mm][d][p] for mm in M)
+                      >= Cap[d] - Cap[d] * (1 - B[c][p]) - Cap[d] * (1 - zd[c, d, p]))
+            m += lpSum(X_dc[d][c][p] for d in D) >= Y[c][p]
+            for d in D:
+                for d2 in D:
+                    if d2 == d:
+                        continue
+                    if fb_rank[c, d2] < fb_rank[c, d] and not (FIXED and HOME_FIX[c, d, p] == 1):
+                        h = hm[c, d, p]
+                        m += fill[d2, p] >= Cap[d2] * (zd[c, d, p] + Y[c][p] - 1 - h)
+                        m += Jbar[d2][p] <= Cap[d2] * (2 - zd[c, d, p] - Y[c][p] + h)
+                        m += fill[d2, p] >= Cap[d2] * (G[c][d][p] - zd[c, d2, p] - h)
+                        m += Jbar[d2][p] <= Cap[d2] * (1 - G[c][d][p] + zd[c, d2, p] + h)
+                    if not (FIXED and HOME_FIX[c, d2, p] == 0):
+                        h2 = hm[c, d2, p]
+                        m += fill[d2, p] >= Cap[d2] * (zd[c, d, p] + Y[c][p] + h2 - 2)
+                        m += Jbar[d2][p] <= Cap[d2] * (3 - zd[c, d, p] - Y[c][p] - h2)
+                        m += fill[d2, p] >= Cap[d2] * (G[c][d][p] + h2 - 1 - zd[c, d2, p])
+                        m += Jbar[d2][p] <= Cap[d2] * (2 - G[c][d][p] - h2 + zd[c, d2, p])
+        for mm in M:
+            for d in D:
+                bigM = min(Sup[mm], Cap[d])
+                m += X_md[mm][d][p] <= bigM * (lpSum(Z[c][(mm, d)][p] for c in C)
+                                              + lpSum(G[c][d][p] for c in C))
+        for d in D:
+            inflow = lpSum(X_md[mm][d][p] for mm in M)
+            outflow = lpSum(X_dc[d][c][p] + E_[d][c][p] for c in C)
+            m += Jbar[d][p] == J[d][p] + inflow - outflow
+            if not last:
+                m += J[d][pn] == Jbar[d][p]
+            m += J[d][p] + inflow <= Cap[d]
+            m += outflow <= J[d][p] + inflow
+        for mm in M:
+            m += lpSum(X_md[mm][d][p] for d in D) <= Sup[mm]
+    for c in C:
+        m += I[c][P[0]] == I0[c]
+    for d in D:
+        m += J[d][P[0]] == J0[d]
+
+    n_var, n_bin, n_con = len(m.lb), sum(1 for k in m.cat if k == "B"), len(m.rows)
+    say("solve", vars=n_var, binaries=n_bin, constraints=n_con, time_limit=float(S_["time_limit"]))
+    t0 = time.time()
+    res = m.solve(S_["time_limit"], S_["gap"])
+    solve_time = time.time() - t0
+
+    status_txt = {0: "Optimal", 1: "Time limit reached", 2: "Infeasible", 3: "Unbounded", 4: "Solver error"}
+    meta = dict(status=int(res.status), status_text=status_txt.get(int(res.status), "Unknown"),
+                message=str(res.message), solve_time=solve_time, vars=n_var, binaries=n_bin,
+                constraints=n_con, objective=None, gap=None, bound=None,
+                time_limit=float(S_["time_limit"]), settings=S_)
+    zf_rows = [dict(c=c, L_min=L_min_c[c], L_max=L_max_c[c], h_min=h_min_c[c], h_max=h_max_c[c],
+                    ystar_lo=zf_lo[c][3], ystar_hi=zf_hi[c][3], s_lo=zf_lo[c][0], S_lo=zf_lo[c][1],
+                    s_hi=zf_hi[c][0], S_hi=zf_hi[c][1], c_lo=zf_lo[c][2], c_hi=zf_hi[c][2],
+                    s_lb=s_lb[c], s_ub=s_ub[c], S_lb=S_lb[c], S_ub=S_ub[c]) for c in C]
+    out = dict(meta=meta, sets=dict(M=M, D=D, C=C, P=P), zf=zf_rows, warnings=warnings,
+               cap=Cap, n1=[{"c": c, **{r_name[r]: N1[c, r] for r in R}} for c in C])
+    if m.x is None:
+        meta["total_time"] = time.time() - t_start
+        return out
+
+    say("report")
+    val = m.val
+    meta["objective"] = val(m.obj)
+    fin = lambda z: float(z) if z is not None and math.isfinite(float(z)) else None
+    meta["gap"] = fin(getattr(res, "mip_gap", None))
+    meta["bound"] = fin(getattr(res, "mip_dual_bound", None))
+    rd = lambda x: int(round(val(x)))
+
+    route_sol = {(c, p): max(R, key=lambda r: val(Z[c][r][p])) for c in C for p in P}
+    Nsol = {(c, p): val(Ntil[c, p]) for c in C for p in P}
+    home_sol = {(c, p): max(D, key=lambda d: val(hm[c, d, p])) for c in C for p in P}
+    DC_order = {(c, p): [home_sol[c, p]] + [d for d in fb_list[c] if d != home_sol[c, p]] for c in C for p in P}
+    pri = {(c, d, p): DC_order[c, p].index(d) for c in C for d in D for p in P}
+    bk_sol = {(c, p): ("" if rd(B[c][p]) == 0 else max(D, key=lambda d: val(G[c][d][p]))) for c in C for p in P}
+    s_sol = {c: rd(sv[c]) for c in C}
+    S_sol = {c: rd(Sv[c]) for c in C}
+
+    comp = dict(order=val(Z_order), transport=val(Z_trans), holding=val(Z_invent),
+                downtime=val(Z_down), setup=val(Z_setup))
+    per = []
+    for p in P:
+        per.append(dict(
+            p=p,
+            order=sum(gamma_order[mm] * val(X_md[mm][d][p]) for mm in M for d in D),
+            transport=(sum(gamma_trans_md[mm, d] * val(X_md[mm][d][p]) for mm in M for d in D)
+                       + sum(gamma_trans_dc[d, c] * (val(X_dc[d][c][p]) + val(E_[d][c][p])) for d in D for c in C)),
+            holding=(sum(gamma_invent_c[c] * val(Ibar[c][p]) for c in C)
+                     + sum(gamma_invent_d[d] * val(Jbar[d][p]) for d in D)),
+            downtime=sum(n_c[c] * gamma_down[c] * rd(W[c][p]) for c in C),
+            setup=K_SETUP * sum(rd(Y[c][p]) for c in C)))
+
+    cust = []
+    for p in P:
+        for c in C:
+            dsel = route_sol[c, p][1]
+            cust.append(dict(
+                p=p, c=c, sup=route_sol[c, p][0], dc=dsel, home=home_sol[c, p], rank=pri[c, dsel, p] + 1,
+                backup=bk_sol[c, p], L=L[c, route_sol[c, p], p], N=Nsol[c, p],
+                I=val(I[c][p]), Y=rd(Y[c][p]), Q=val(Q[c][p]),
+                Qp=sum(val(X_dc[d][c][p]) for d in D), Qb=sum(val(E_[d][c][p]) for d in D),
+                K=val(K[c][p]), W=rd(W[c][p]), Iend=val(Ibar[c][p]), s=s_sol[c], S=S_sol[c]))
+    dcs = []
+    for p in P:
+        for d in D:
+            f_ = val(fill[d, p])
+            dcs.append(dict(p=p, d=d, J=val(J[d][p]), inflow=sum(val(X_md[mm][d][p]) for mm in M),
+                            out_p=sum(val(X_dc[d][c][p]) for c in C), out_b=sum(val(E_[d][c][p]) for c in C),
+                            Jend=val(Jbar[d][p]), full=f_ >= Cap[d] - 1e-6,
+                            exhausted=f_ >= Cap[d] - 1e-6 and val(Jbar[d][p]) <= 1e-6))
+    flows = [dict(p=p, m=mm, d=d, q=val(X_md[mm][d][p])) for p in P for mm in M for d in D
+             if val(X_md[mm][d][p]) > 1e-6]
+    for z in zf_rows:
+        c = z["c"]
+        z["s_opt"], z["S_opt"] = s_sol[c], S_sol[c]
+        z["orders"] = sum(rd(Y[c][p]) for p in P)
+        z["s_at_bound"] = s_sol[c] in (s_lb[c], s_ub[c])
+        z["S_at_bound"] = S_sol[c] in (S_lb[c], S_ub[c])
+    out.update(costs=dict(components=comp, periods=per), customers=cust, dcs=dcs, flows=flows)
+
+    # ---------------- Cell 5: independent feasibility check ----------------
+    say("check")
+    tol = 1e-5
+    errors = []
+    v = val
+    for c in C:
+        if abs(v(I[c][P[0]]) - I0[c]) > tol:
+            errors.append(f"Init_Cust {c}")
+    for d in D:
+        if abs(v(J[d][P[0]]) - J0[d]) > tol:
+            errors.append(f"Init_DC {d}")
+    for c in C:
+        if rd(Y[c][P[0]]) == 0 and route_sol[c, P[0]][1] != home_sol[c, P[0]]:
+            errors.append(f"H2 {c}: no order in P1 but primary DC is not the home DC")
+        for i in range(1, len(P)):
+            p, pp = P[i], P[i - 1]
+            if rd(Y[c][p]) == 0 and route_sol[c, p] != route_sol[c, pp]:
+                errors.append(f"H1 {c},{p}: route changed without an order")
+        for p in P:
+            if rd(B[c][p]) > rd(Y[c][p]):
+                errors.append(f"H3 {c},{p}: backup without an order")
+            zs = [v(Z[c][r][p]) for r in R]
+            if abs(sum(zs) - 1) > tol:
+                errors.append(f"R1 {c},{p}: sum Z = {sum(zs)}")
+    N_chk = {}
+    for c in C:
+        prev_L = 0.0
+        for p in P:
+            r = route_sol[c, p]
+            N_chk[c, p] = N_of(c, T_hours - prev_L + L[c, r, p])
+            prev_L = L[c, r, p]
+            if abs(N_chk[c, p] - Nsol[c, p]) > tol:
+                errors.append(f"N mismatch {c},{p}: model {Nsol[c, p]:g} vs recomputed {N_chk[c, p]:g}")
+    for c in C:
+        if not (s_lb[c] - tol <= s_sol[c] <= s_ub[c] + tol) or not (S_lb[c] - tol <= S_sol[c] <= S_ub[c] + tol):
+            errors.append(f"(s,S) of {c} outside the Phase 1 range")
+        if S_sol[c] < s_sol[c] + 1:
+            errors.append(f"S < s + 1 for {c}")
+    for idx, p in enumerate(P):
+        last = idx == len(P) - 1
+        pn = None if last else P[idx + 1]
+        for mm in M:
+            if sum(v(X_md[mm][d][p]) for d in D) > Sup[mm] + tol:
+                errors.append(f"Supplier capacity {mm},{p}")
+        for d in D:
+            inflow = sum(v(X_md[mm][d][p]) for mm in M)
+            outflow = sum(v(X_dc[d][c][p]) + v(E_[d][c][p]) for c in C)
+            if abs(v(Jbar[d][p]) - (v(J[d][p]) + inflow - outflow)) > tol:
+                errors.append(f"DC balance {d},{p}")
+            if not last and abs(v(J[d][pn]) - v(Jbar[d][p])) > tol:
+                errors.append(f"DC carryover {d},{p}")
+            if v(J[d][p]) + inflow > Cap[d] + tol:
+                errors.append(f"DC capacity {d},{p}")
+            if outflow > v(J[d][p]) + inflow + tol:
+                errors.append(f"DC outflow {d},{p}")
+        for c in C:
+            i_cur, q_cur, k_cur = v(I[c][p]), v(Q[c][p]), v(K[c][p])
+            y_cur = rd(Y[c][p])
+            if abs(v(Ibar[c][p]) - (i_cur + q_cur - N_chk[c, p] + k_cur)) > tol:
+                errors.append(f"Customer balance {c},{p}")
+            if not last and abs(v(I[c][pn]) - v(Ibar[c][p])) > tol:
+                errors.append(f"Customer carryover {c},{p}")
+            if y_cur == 1 and i_cur > s_sol[c] + tol:
+                errors.append(f"Ordered with I = {i_cur:g} > s = {s_sol[c]} ({c},{p})")
+            if y_cur == 0 and i_cur < s_sol[c] + epsilon - tol:
+                errors.append(f"No order with I = {i_cur:g} <= s = {s_sol[c]} ({c},{p})")
+            if y_cur == 1 and abs(q_cur - (S_sol[c] - i_cur)) > tol:
+                errors.append(f"Order not up to S ({c},{p})")
+            if y_cur == 0 and q_cur > tol:
+                errors.append(f"Quantity without an order ({c},{p})")
+            sup_c = sum(v(X_dc[d][c][p]) + v(E_[d][c][p]) for d in D)
+            if abs(q_cur - sup_c) > tol:
+                errors.append(f"Supply mismatch {c},{p}")
+            d_sel = route_sol[c, p][1]
+            for d in D:
+                if d != d_sel and v(X_dc[d][c][p]) > tol:
+                    errors.append(f"Primary flow from {d} but chosen DC is {d_sel} ({c},{p})")
+    obj_recalc = (sum(gamma_order[mm] * v(X_md[mm][d][p]) for mm in M for d in D for p in P)
+                  + sum(gamma_trans_md[mm, d] * v(X_md[mm][d][p]) for mm in M for d in D for p in P)
+                  + sum(gamma_trans_dc[d, c] * (v(X_dc[d][c][p]) + v(E_[d][c][p])) for d in D for c in C for p in P)
+                  + sum(gamma_invent_c[c] * v(Ibar[c][p]) for c in C for p in P)
+                  + sum(gamma_invent_d[d] * v(Jbar[d][p]) for d in D for p in P)
+                  + sum(n_c[c] * gamma_down[c] * rd(W[c][p]) for c in C for p in P)
+                  + sum(K_SETUP * rd(Y[c][p]) for c in C for p in P))
+    diff = abs(obj_recalc - meta["objective"])
+    if diff > 1e-4 * max(1.0, abs(obj_recalc)):
+        errors.append(f"Objective mismatch: {obj_recalc:,.2f} vs {meta['objective']:,.2f}")
+    out["check"] = dict(passed=not errors, errors=errors[:30], n_errors=len(errors), obj_diff=diff)
+    meta["total_time"] = time.time() - t_start
+    return out
+</script>
+<script type="application/json" id="sample-in">{"params":{"T":5000.0,"lam":0.0002,"Omega":1000.0,"epsilon":1.0,"K_setup":2000.0,"periods":6},"suppliers":[{"id":"M1","Sup":4000.0,"gamma_order":1000.0}],"dcs":[{"id":"D1","Cap":300.0,"gamma_invent":110.0,"J0":0.0},{"id":"D2","Cap":300.0,"gamma_invent":100.0,"J0":0.0},{"id":"D3","Cap":300.0,"gamma_invent":90.0,"J0":0.0}],"customers":[{"id":"C1","n":11,"alpha":0.996,"gamma_invent":200.0,"gamma_down":17500.0,"I0":0.0},{"id":"C2","n":10,"alpha":0.9995,"gamma_invent":220.0,"gamma_down":18000.0,"I0":0.0},{"id":"C3","n":5,"alpha":0.9983,"gamma_invent":200.0,"gamma_down":20000.0,"I0":0.0},{"id":"C4","n":8,"alpha":0.9977,"gamma_invent":210.0,"gamma_down":12000.0,"I0":0.0},{"id":"C5","n":12,"alpha":0.9887,"gamma_invent":250.0,"gamma_down":10000.0,"I0":0.0},{"id":"C6","n":10,"alpha":0.9996,"gamma_invent":225.0,"gamma_down":15000.0,"I0":0.0}],"trans":{"D1":{"M1":800.0,"C1":85.0,"C2":55.0,"C3":95.0,"C4":100.0,"C5":85.0,"C6":80.0},"D2":{"M1":1000.0,"C1":80.0,"C2":75.0,"C3":85.0,"C4":75.0,"C5":85.0,"C6":105.0},"D3":{"M1":950.0,"C1":100.0,"C2":80.0,"C3":90.0,"C4":80.0,"C5":80.0,"C6":95.0}},"tt_min":{"D1":{"M1":1450.0,"C1":45.0,"C2":15.0,"C3":25.0,"C4":35.0,"C5":45.0,"C6":25.0},"D2":{"M1":1550.0,"C1":35.0,"C2":50.0,"C3":25.0,"C4":20.0,"C5":25.0,"C6":40.0},"D3":{"M1":1650.0,"C1":15.0,"C2":40.0,"C3":40.0,"C4":30.0,"C5":40.0,"C6":45.0}},"tt_max":{"D1":{"M1":1500.0,"C1":50.0,"C2":20.0,"C3":30.0,"C4":40.0,"C5":50.0,"C6":30.0},"D2":{"M1":1600.0,"C1":35.0,"C2":50.0,"C3":25.0,"C4":20.0,"C5":25.0,"C6":40.0},"D3":{"M1":1700.0,"C1":15.0,"C2":40.0,"C3":40.0,"C4":30.0,"C5":40.0,"C6":45.0}}}</script>
+<script type="application/json" id="sample-out">{"meta":{"status":0,"status_text":"Optimal","message":"Optimization terminated successfully. (HiGHS Status 7: Optimal)","solve_time":34.19602990150452,"vars":1020,"binaries":324,"constraints":2802,"objective":3606470.0,"gap":0.0,"bound":3606470.0,"time_limit":300.0,"settings":{"seed":42,"delta":3,"zf_demand":"paper","enforce_alpha":true,"home_mode":"nearest","time_limit":300,"gap":0.0,"fix_k":true},"total_time":34.285656213760376,"wall":34.28773880004883,"file":"input_data_spare_parts_MILP_revised.xlsx"},"sets":{"M":["M1"],"D":["D1","D2","D3"],"C":["C1","C2","C3","C4","C5","C6"],"P":["P1","P2","P3","P4","P5","P6"]},"zf":[{"c":"C1","L_min":1495.0,"L_max":1715.0,"h_min":4780.0,"h_max":6715.0,"ystar_lo":44,"ystar_hi":55,"s_lo":43,"S_lo":44,"s_hi":54,"S_hi":55,"c_lo":8656.297454757663,"c_hi":9932.353118844654,"s_lb":40,"s_ub":57,"S_lb":41,"S_ub":58,"s_opt":40,"S_opt":55,"orders":6,"s_at_bound":true,"S_at_bound":false},{"c":"C2","L_min":1465.0,"L_max":1740.0,"h_min":4725.0,"h_max":6740.0,"ystar_lo":50,"ystar_hi":60,"s_lo":49,"S_lo":50,"s_hi":59,"S_hi":60,"c_lo":10278.084659426355,"c_hi":11607.150323149228,"s_lb":46,"s_ub":62,"S_lb":47,"S_ub":63,"s_opt":46,"S_opt":60,"orders":6,"s_at_bound":true,"S_at_bound":false},{"c":"C3","L_min":1475.0,"L_max":1740.0,"h_min":4735.0,"h_max":6740.0,"ystar_lo":25,"ystar_hi":30,"s_lo":24,"S_lo":25,"s_hi":29,"S_hi":30,"c_lo":5369.292850779849,"c_hi":5976.3916651577565,"s_lb":21,"s_ub":32,"S_lb":22,"S_ub":33,"s_opt":21,"S_opt":30,"orders":6,"s_at_bound":true,"S_at_bound":false},{"c":"C4","L_min":1485.0,"L_max":1730.0,"h_min":4755.0,"h_max":6730.0,"ystar_lo":40,"ystar_hi":48,"s_lo":39,"S_lo":40,"s_hi":47,"S_hi":48,"c_lo":8118.049089580403,"c_hi":9140.61591561699,"s_lb":36,"s_ub":50,"S_lb":37,"S_ub":51,"s_opt":36,"S_opt":48,"orders":6,"s_at_bound":true,"S_at_bound":false},{"c":"C5","L_min":1495.0,"L_max":1740.0,"h_min":4755.0,"h_max":6740.0,"ystar_lo":48,"ystar_hi":60,"s_lo":47,"S_lo":48,"s_hi":59,"S_hi":60,"c_lo":10840.457889146792,"c_hi":12621.142741279538,"s_lb":44,"s_ub":62,"S_lb":45,"S_ub":63,"s_opt":44,"S_opt":60,"orders":6,"s_at_bound":true,"S_at_bound":false},{"c":"C6","L_min":1475.0,"L_max":1745.0,"h_min":4730.0,"h_max":6745.0,"ystar_lo":60,"ystar_hi":70,"s_lo":59,"S_lo":60,"s_hi":69,"S_hi":70,"c_lo":12645.9131891407,"c_hi":13993.734802642799,"s_lb":56,"s_ub":72,"S_lb":57,"S_ub":73,"s_opt":56,"S_opt":70,"orders":6,"s_at_bound":true,"S_at_bound":false}],"warnings":[],"cap":{"D1":300.0,"D2":300.0,"D3":300.0},"n1":[{"c":"C1","M1_D1":55.0,"M1_D2":55.0,"M1_D3":55.0},{"c":"C2","M1_D1":60.0,"M1_D2":60.0,"M1_D3":60.0},{"c":"C3","M1_D1":30.0,"M1_D2":30.0,"M1_D3":30.0},{"c":"C4","M1_D1":40.0,"M1_D2":48.0,"M1_D3":48.0},{"c":"C5","M1_D1":48.0,"M1_D2":60.0,"M1_D3":60.0},{"c":"C6","M1_D1":70.0,"M1_D2":70.0,"M1_D3":70.0}],"costs":{"components":{"order":1754000.0,"transport":1729820.0,"holding":50650.0,"downtime":0.0,"setup":72000.0},"periods":[{"p":"P1","order":323000.0,"transport":319900.0,"holding":0.0,"downtime":0.0,"setup":12000.0},{"p":"P2","order":323000.0,"transport":319900.0,"holding":10130.0,"downtime":0.0,"setup":12000.0},{"p":"P3","order":277000.0,"transport":272505.0,"holding":10130.0,"downtime":0.0,"setup":12000.0},{"p":"P4","order":277000.0,"transport":272505.0,"holding":10130.0,"downtime":0.0,"setup":12000.0},{"p":"P5","order":277000.0,"transport":272505.0,"holding":10130.0,"downtime":0.0,"setup":12000.0},{"p":"P6","order":277000.0,"transport":272505.0,"holding":10130.0,"downtime":0.0,"setup":12000.0}]},"customers":[{"p":"P1","c":"C1","sup":"M1","dc":"D3","home":"D3","rank":1,"backup":"","L":1707.929895995569,"N":55.0,"I":0.0,"Y":1,"Q":55.0,"Qp":55.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":40,"S":55},{"p":"P1","c":"C2","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1506.8561244234086,"N":60.0,"I":0.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":46,"S":60},{"p":"P1","c":"C3","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1596.9439219876026,"N":30.0,"I":0.0,"Y":1,"Q":30.0,"Qp":30.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":21,"S":30},{"p":"P1","c":"C4","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1591.9439219876026,"N":48.0,"I":0.0,"Y":1,"Q":48.0,"Qp":48.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":36,"S":48},{"p":"P1","c":"C5","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1596.9439219876026,"N":60.0,"I":0.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":44,"S":60},{"p":"P1","c":"C6","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1518.1634080344093,"N":70.0,"I":0.0,"Y":1,"Q":70.0,"Qp":70.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":56,"S":70},{"p":"P2","c":"C1","sup":"M1","dc":"D3","home":"D3","rank":1,"backup":"","L":1713.7811175818379,"N":44.0,"I":0.0,"Y":1,"Q":55.0,"Qp":55.0,"Qb":0.0,"K":0.0,"W":0,"Iend":11.0,"s":40,"S":55},{"p":"P2","c":"C2","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1502.2469260840978,"N":60.0,"I":0.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":46,"S":60},{"p":"P2","c":"C3","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1579.7088673943824,"N":25.0,"I":0.0,"Y":1,"Q":30.0,"Qp":30.0,"Qb":0.0,"K":0.0,"W":0,"Iend":5.0,"s":21,"S":30},{"p":"P2","c":"C4","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1574.7088673943824,"N":40.0,"I":0.0,"Y":1,"Q":48.0,"Qp":48.0,"Qb":0.0,"K":0.0,"W":0,"Iend":8.0,"s":36,"S":48},{"p":"P2","c":"C5","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1579.7088673943824,"N":48.0,"I":0.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":12.0,"s":44,"S":60},{"p":"P2","c":"C6","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1514.0317924332574,"N":60.0,"I":0.0,"Y":1,"Q":70.0,"Qp":70.0,"Qb":0.0,"K":0.0,"W":0,"Iend":10.0,"s":56,"S":70},{"p":"P3","c":"C1","sup":"M1","dc":"D3","home":"D3","rank":1,"backup":"","L":1671.4056816337772,"N":44.0,"I":11.0,"Y":1,"Q":44.0,"Qp":44.0,"Qb":0.0,"K":0.0,"W":0,"Iend":11.0,"s":40,"S":55},{"p":"P3","c":"C2","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1506.9606302546274,"N":60.0,"I":0.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":46,"S":60},{"p":"P3","c":"C3","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1614.3032152638477,"N":25.0,"I":5.0,"Y":1,"Q":25.0,"Qp":25.0,"Qb":0.0,"K":0.0,"W":0,"Iend":5.0,"s":21,"S":30},{"p":"P3","c":"C4","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1609.3032152638477,"N":40.0,"I":8.0,"Y":1,"Q":40.0,"Qp":40.0,"Qb":0.0,"K":0.0,"W":0,"Iend":8.0,"s":36,"S":48},{"p":"P3","c":"C5","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1614.3032152638477,"N":48.0,"I":12.0,"Y":1,"Q":48.0,"Qp":48.0,"Qb":0.0,"K":0.0,"W":0,"Iend":12.0,"s":44,"S":60},{"p":"P3","c":"C6","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1513.6296354671974,"N":60.0,"I":10.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":10.0,"s":56,"S":70},{"p":"P4","c":"C1","sup":"M1","dc":"D3","home":"D3","rank":1,"backup":"","L":1711.3382494424302,"N":44.0,"I":11.0,"Y":1,"Q":44.0,"Qp":44.0,"Qb":0.0,"K":0.0,"W":0,"Iend":11.0,"s":40,"S":55},{"p":"P4","c":"C2","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1488.6889943241051,"N":60.0,"I":0.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":46,"S":60},{"p":"P4","c":"C3","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1593.539901211629,"N":25.0,"I":5.0,"Y":1,"Q":25.0,"Qp":25.0,"Qb":0.0,"K":0.0,"W":0,"Iend":5.0,"s":21,"S":30},{"p":"P4","c":"C4","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1588.539901211629,"N":40.0,"I":8.0,"Y":1,"Q":40.0,"Qp":40.0,"Qb":0.0,"K":0.0,"W":0,"Iend":8.0,"s":36,"S":48},{"p":"P4","c":"C5","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1593.539901211629,"N":48.0,"I":12.0,"Y":1,"Q":48.0,"Qp":48.0,"Qb":0.0,"K":0.0,"W":0,"Iend":12.0,"s":44,"S":60},{"p":"P4","c":"C6","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1500.8288794684129,"N":60.0,"I":10.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":10.0,"s":56,"S":70},{"p":"P5","c":"C1","sup":"M1","dc":"D3","home":"D3","rank":1,"backup":"","L":1687.1707099413666,"N":44.0,"I":11.0,"Y":1,"Q":44.0,"Qp":44.0,"Qb":0.0,"K":0.0,"W":0,"Iend":11.0,"s":40,"S":55},{"p":"P5","c":"C2","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1500.6748578794218,"N":60.0,"I":0.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":46,"S":60},{"p":"P5","c":"C3","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1616.1380806635416,"N":25.0,"I":5.0,"Y":1,"Q":25.0,"Qp":25.0,"Qb":0.0,"K":0.0,"W":0,"Iend":5.0,"s":21,"S":30},{"p":"P5","c":"C4","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1611.1380806635416,"N":40.0,"I":8.0,"Y":1,"Q":40.0,"Qp":40.0,"Qb":0.0,"K":0.0,"W":0,"Iend":8.0,"s":36,"S":48},{"p":"P5","c":"C5","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1616.1380806635416,"N":48.0,"I":12.0,"Y":1,"Q":48.0,"Qp":48.0,"Qb":0.0,"K":0.0,"W":0,"Iend":12.0,"s":44,"S":60},{"p":"P5","c":"C6","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1510.3446689696277,"N":60.0,"I":10.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":10.0,"s":56,"S":70},{"p":"P6","c":"C1","sup":"M1","dc":"D3","home":"D3","rank":1,"backup":"","L":1668.1908628052088,"N":44.0,"I":11.0,"Y":1,"Q":44.0,"Qp":44.0,"Qb":0.0,"K":0.0,"W":0,"Iend":11.0,"s":40,"S":55},{"p":"P6","c":"C2","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1480.8749480719582,"N":60.0,"I":0.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":0.0,"s":46,"S":60},{"p":"P6","c":"C3","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1602.7292393507917,"N":25.0,"I":5.0,"Y":1,"Q":25.0,"Qp":25.0,"Qb":0.0,"K":0.0,"W":0,"Iend":5.0,"s":21,"S":30},{"p":"P6","c":"C4","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1597.7292393507917,"N":40.0,"I":8.0,"Y":1,"Q":40.0,"Qp":40.0,"Qb":0.0,"K":0.0,"W":0,"Iend":8.0,"s":36,"S":48},{"p":"P6","c":"C5","sup":"M1","dc":"D2","home":"D2","rank":1,"backup":"","L":1602.7292393507917,"N":48.0,"I":12.0,"Y":1,"Q":48.0,"Qp":48.0,"Qb":0.0,"K":0.0,"W":0,"Iend":12.0,"s":44,"S":60},{"p":"P6","c":"C6","sup":"M1","dc":"D1","home":"D1","rank":1,"backup":"","L":1489.2580339339484,"N":60.0,"I":10.0,"Y":1,"Q":60.0,"Qp":60.0,"Qb":0.0,"K":0.0,"W":0,"Iend":10.0,"s":56,"S":70}],"dcs":[{"p":"P1","d":"D1","J":0.0,"inflow":130.0,"out_p":130.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P1","d":"D2","J":0.0,"inflow":138.0,"out_p":138.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P1","d":"D3","J":0.0,"inflow":55.0,"out_p":55.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P2","d":"D1","J":0.0,"inflow":130.0,"out_p":130.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P2","d":"D2","J":0.0,"inflow":138.0,"out_p":138.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P2","d":"D3","J":0.0,"inflow":55.0,"out_p":55.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P3","d":"D1","J":0.0,"inflow":120.0,"out_p":120.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P3","d":"D2","J":0.0,"inflow":113.0,"out_p":113.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P3","d":"D3","J":0.0,"inflow":44.0,"out_p":44.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P4","d":"D1","J":0.0,"inflow":120.0,"out_p":120.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P4","d":"D2","J":0.0,"inflow":113.0,"out_p":113.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P4","d":"D3","J":0.0,"inflow":44.0,"out_p":44.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P5","d":"D1","J":0.0,"inflow":120.0,"out_p":120.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P5","d":"D2","J":0.0,"inflow":113.0,"out_p":113.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P5","d":"D3","J":0.0,"inflow":44.0,"out_p":44.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P6","d":"D1","J":0.0,"inflow":120.0,"out_p":120.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P6","d":"D2","J":0.0,"inflow":113.0,"out_p":113.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false},{"p":"P6","d":"D3","J":0.0,"inflow":44.0,"out_p":44.0,"out_b":0.0,"Jend":0.0,"full":false,"exhausted":false}],"flows":[{"p":"P1","m":"M1","d":"D1","q":130.0},{"p":"P1","m":"M1","d":"D2","q":138.0},{"p":"P1","m":"M1","d":"D3","q":55.0},{"p":"P2","m":"M1","d":"D1","q":130.0},{"p":"P2","m":"M1","d":"D2","q":138.0},{"p":"P2","m":"M1","d":"D3","q":55.0},{"p":"P3","m":"M1","d":"D1","q":120.0},{"p":"P3","m":"M1","d":"D2","q":113.0},{"p":"P3","m":"M1","d":"D3","q":44.0},{"p":"P4","m":"M1","d":"D1","q":120.0},{"p":"P4","m":"M1","d":"D2","q":113.0},{"p":"P4","m":"M1","d":"D3","q":44.0},{"p":"P5","m":"M1","d":"D1","q":120.0},{"p":"P5","m":"M1","d":"D2","q":113.0},{"p":"P5","m":"M1","d":"D3","q":44.0},{"p":"P6","m":"M1","d":"D1","q":120.0},{"p":"P6","m":"M1","d":"D2","q":113.0},{"p":"P6","m":"M1","d":"D3","q":44.0}],"check":{"passed":true,"errors":[],"n_errors":0,"obj_diff":0.0},"input":{"params":{"T":5000.0,"lam":0.0002,"Omega":1000.0,"epsilon":1.0,"K_setup":2000.0,"periods":6},"suppliers":[{"id":"M1","Sup":4000.0,"gamma_order":1000.0}],"dcs":[{"id":"D1","Cap":300.0,"gamma_invent":110.0,"J0":0.0},{"id":"D2","Cap":300.0,"gamma_invent":100.0,"J0":0.0},{"id":"D3","Cap":300.0,"gamma_invent":90.0,"J0":0.0}],"customers":[{"id":"C1","n":11,"alpha":0.996,"gamma_invent":200.0,"gamma_down":17500.0,"I0":0.0},{"id":"C2","n":10,"alpha":0.9995,"gamma_invent":220.0,"gamma_down":18000.0,"I0":0.0},{"id":"C3","n":5,"alpha":0.9983,"gamma_invent":200.0,"gamma_down":20000.0,"I0":0.0},{"id":"C4","n":8,"alpha":0.9977,"gamma_invent":210.0,"gamma_down":12000.0,"I0":0.0},{"id":"C5","n":12,"alpha":0.9887,"gamma_invent":250.0,"gamma_down":10000.0,"I0":0.0},{"id":"C6","n":10,"alpha":0.9996,"gamma_invent":225.0,"gamma_down":15000.0,"I0":0.0}],"trans":{"D1":{"M1":800.0,"C1":85.0,"C2":55.0,"C3":95.0,"C4":100.0,"C5":85.0,"C6":80.0},"D2":{"M1":1000.0,"C1":80.0,"C2":75.0,"C3":85.0,"C4":75.0,"C5":85.0,"C6":105.0},"D3":{"M1":950.0,"C1":100.0,"C2":80.0,"C3":90.0,"C4":80.0,"C5":80.0,"C6":95.0}},"tt_min":{"D1":{"M1":1450.0,"C1":45.0,"C2":15.0,"C3":25.0,"C4":35.0,"C5":45.0,"C6":25.0},"D2":{"M1":1550.0,"C1":35.0,"C2":50.0,"C3":25.0,"C4":20.0,"C5":25.0,"C6":40.0},"D3":{"M1":1650.0,"C1":15.0,"C2":40.0,"C3":40.0,"C4":30.0,"C5":40.0,"C6":45.0}},"tt_max":{"D1":{"M1":1500.0,"C1":50.0,"C2":20.0,"C3":30.0,"C4":40.0,"C5":50.0,"C6":30.0},"D2":{"M1":1600.0,"C1":35.0,"C2":50.0,"C3":25.0,"C4":20.0,"C5":25.0,"C6":40.0},"D3":{"M1":1700.0,"C1":15.0,"C2":40.0,"C3":40.0,"C4":30.0,"C5":40.0,"C6":45.0}}}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f0=v=>v==null||!isFinite(v)?'–':(Math.round(v)||0).toLocaleString('en-US');
+const f2=(v,d=2)=>v==null||!isFinite(v)?'–':Number(v).toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
+const clone=o=>JSON.parse(JSON.stringify(o));
+const SAMPLE_IN=JSON.parse($('sample-in').textContent),SAMPLE_OUT=JSON.parse($('sample-out').textContent);
+const SAMPLE_FILE='input_data_spare_parts_MILP_revised.xlsx';
+const DEF_SET={"time_limit":300,"gap":0.0,"seed":42,"delta":3,"home_mode":"nearest","zf_demand":"paper","enforce_alpha":true};
+const ICON={input:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3"/>',results:'<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',network:'<circle cx="5" cy="12" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 11l3-4m0 10l-3-4m7-6l3 4m-3 6l3-4"/>',inventory:'<path d="M3 8l9-5 9 5v10l-9 5-9-5zM3 8l9 5 9-5M12 13v10"/>',log:'<path d="M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4"/>'};
+const VIEWS=[['input','Input'],['results','Results'],['network','Network'],['inventory','Inventory'],['log','Log']];
+let st={inp:clone(SAMPLE_IN),set:{...DEF_SET},res:SAMPLE_OUT,resKey:null,sample:true,file:SAMPLE_FILE,view:'results'};
+const key=()=>JSON.stringify([st.inp,st.set]);
+st.resKey=key();
+try{const s=JSON.parse(localStorage.getItem('snp-v2')||'null');if(s&&s.inp&&s.set){Object.assign(st,s);st.set={...DEF_SET,...s.set}}}catch(e){}
+const save=()=>{try{localStorage.setItem('snp-v2',JSON.stringify({inp:st.inp,set:st.set,res:st.res,resKey:st.resKey,sample:st.sample,file:st.file}))}catch(e){}};
+const stale=()=>st.res&&st.resKey!==key();
+
+/* ---------- menu + routing ---------- */
+function menu(){$('menu').innerHTML=VIEWS.map(([k,n])=>`<a href="#${k}" class="${st.view===k?'on':''}" ${st.view===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>${n}${k==='results'&&stale()?'<span class="dot" title="Inputs changed since this run"></span>':''}</a>`).join('');
+ VIEWS.forEach(([k])=>$('v-'+k).classList.toggle('on',st.view===k))}
+function route(){const h=location.hash.slice(1),prev=st.view;st.view=VIEWS.some(v=>v[0]===h)?h:'results';menu();render();if(prev!==st.view)scrollTo(0,0)}
+addEventListener('hashchange',route);
+function render(){({input:inputUI,results:results,network:network,inventory:inventory,log:logv})[st.view]()}
+
+/* ---------- sidebar config ---------- */
+function sidebar(){$('fname').textContent=st.file||'(entered by hand)';
+ $('s-time_limit').value=st.set.time_limit;$('tlv').textContent=st.set.time_limit;$('s-gap').value=st.set.gap;$('s-delta').value=st.set.delta;$('s-seed').value=st.set.seed;
+ $('s-zf_demand').value=st.set.zf_demand;$('s-home_mode').value=st.set.home_mode;$('p-K_setup').value=st.inp.params.K_setup}
+document.querySelector('aside').addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.s){const k=t.dataset.s;st.set[k]=t.tagName==='SELECT'?t.value:(t.value===''?'':+t.value);if(k==='time_limit')$('tlv').textContent=t.value}
+ else if(t.dataset.p){st.inp.params[t.dataset.p]=t.value===''?'':+t.value}else return;save();menu()});
+
+/* ---------- input tables ---------- */
+const PF=[['period_length_hours','T','Period length (hours)'],['num_periods','periods','Number of periods'],['lambda','lam','Failure rate per machine (1/hour)'],['Omega','Omega','Big-M'],['epsilon','epsilon','Small positive constant']];
+const ENT={suppliers:['Suppliers',[['id','m','id'],['Sup','Sup_m'],['gamma_order','gamma_order']]],
+ dcs:['DCs',[['id','d','id'],['Cap','Cap_d'],['gamma_invent','gamma_invent_d'],['J0','J0_d']]],
+ customers:['Customers',[['id','c','id'],['n','n_c'],['alpha','alpha_c'],['gamma_invent','gamma_invent_c'],['gamma_down','gamma_down_c'],['I0','I0_c']]]};
+let openSec=new Set(['Params','Customers']);
+function inputUI(){const I=st.inp,M=I.suppliers.map(s=>s.id),C=I.customers.map(c=>c.id),cols=[...M,...C];
+ const sec=(name,dim,body)=>`<details class="sec" data-sec="${name}" ${openSec.has(name)?'open':''}><summary>${name} (${dim})</summary><div>${body}</div></details>`;
+ const ent=e=>{const[nm,cs]=ENT[e],rows=I[e];return sec(nm,`${rows.length}×${cs.length}`,`<div class="tw"><table><thead><tr>${cs.map(c=>`<th class="${c[2]?'l':''}">${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cs.map(([k,,t])=>`<td><input class="${t?'id':''}" data-e="${e}" data-i="${i}" data-k="${k}" ${t?'':'type="number" step="any" inputmode="decimal"'} value="${esc(r[k])}" aria-label="${esc(r.id)} ${k}"></td>`).join('')}<td>${rows.length>1?`<button class="x" type="button" data-del="${e}" data-i="${i}" aria-label="Remove ${esc(r.id)}">×</button>`:''}</td></tr>`).join('')}</tbody></table></div><div class="tools"><button class="btn small" type="button" data-add="${e}">Add row</button></div>`)};
+ const mat=(mk,nm)=>sec(nm,`${I.dcs.length}×${cols.length+1}`,`<div class="tw"><table><thead><tr><th>d</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${I.dcs.map(d=>`<tr><td>${esc(d.id)}</td>${cols.map(c=>`<td><input type="number" step="any" inputmode="decimal" data-m="${mk}" data-r="${esc(d.id)}" data-c="${esc(c)}" value="${esc(I[mk][d.id]?.[c]??0)}" aria-label="${nm} ${esc(d.id)} ${esc(c)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+ const par=sec('Params',`${PF.length}×3`,`<div class="tw"><table><thead><tr><th>name</th><th>value</th><th class="l">note</th></tr></thead><tbody>${PF.map(([n,k,note])=>`<tr><td>${n}</td><td><input type="number" step="any" inputmode="decimal" data-p="${k}" value="${esc(I.params[k])}" aria-label="${n}"></td><td class="l note">${note}</td></tr>`).join('')}</tbody></table></div><p class="note">Setup cost K is under Settings in the sidebar.</p>`);
+ $('inBody').innerHTML=ent('suppliers')+ent('dcs')+mat('trans','Trans_Cost')+mat('tt_min','TT_min')+mat('tt_max','TT_max')+par+ent('customers');
+ validate()}
+$('inBody').addEventListener('toggle',e=>{const s=e.target.dataset?.sec;if(s)e.target.open?openSec.add(s):openSec.delete(s)},true);
+function validate(){const e=[],I=st.inp,num=v=>v!==''&&v!==null&&isFinite(v);const ids=[...I.suppliers,...I.dcs,...I.customers].map(x=>String(x.id).trim());
+ if(ids.some(x=>!x))e.push('Every supplier, DC and customer needs an ID.');
+ if(new Set(ids).size!==ids.length)e.push('Supplier, DC and customer IDs must be unique.');
+ PF.forEach(([n,k])=>{if(!num(I.params[k]))e.push(`Params: missing ${n}.`)});
+ if(!num(I.params.K_setup))e.push('Setup cost K is missing.');
+ if(+I.params.periods<1||+I.params.periods>24)e.push('Number of periods must be 1 to 24.');
+ for(const k in ENT)I[k].forEach(r=>ENT[k][1].forEach(([f,n,t])=>{if(!t&&(!num(r[f])||+r[f]<0))e.push(`${r.id}: ${n} must be a number ≥ 0.`)}));
+ I.customers.forEach(c=>{if(+c.alpha>=1)e.push(`${c.id}: alpha_c must be below 1.`)});
+ I.dcs.forEach(d=>[...I.suppliers,...I.customers].forEach(x=>{if(!(+I.tt_min[d.id]?.[x.id]<=+I.tt_max[d.id]?.[x.id]))e.push(`${d.id}, ${x.id}: TT_min is above TT_max.`)}));
+ $('inErr').innerHTML=e.slice(0,8).map(x=>`<div>${esc(x)}</div>`).join('');return e.length===0}
+let svT;const changed=()=>{clearTimeout(svT);svT=setTimeout(()=>{st.file=st.file&&!st.file.endsWith(' (edited)')?st.file+' (edited)':st.file;$('fname').textContent=st.file;save();menu();validate()},300)};
+$('inBody').addEventListener('input',ev=>{const t=ev.target,d=t.dataset,v=t.value===''?'':+t.value;
+ if(d.p)st.inp.params[d.p]=v;else if(d.m)(st.inp[d.m][d.r]??={})[d.c]=v;else if(d.e&&d.k!=='id')st.inp[d.e][+d.i][d.k]=v;else return;changed()});
+$('inBody').addEventListener('change',ev=>{const t=ev.target,d=t.dataset;if(!(d.e&&d.k==='id'))return;const o=st.inp[d.e][+d.i].id,n=t.value.trim();if(!n||n===o)return;
+ st.inp[d.e][+d.i].id=n;for(const mk of['trans','tt_min','tt_max']){const mx=st.inp[mk];if(d.e==='dcs'){mx[n]=mx[o];delete mx[o]}else for(const r in mx){mx[r][n]=mx[r][o];delete mx[r][o]}}changed();inputUI()});
+$('inBody').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.add){const e=b.dataset.add,pre={suppliers:'M',dcs:'D',customers:'C'}[e],all=[...st.inp.suppliers,...st.inp.dcs,...st.inp.customers].map(x=>x.id);let k=st.inp[e].length+1;while(all.includes(pre+k))k++;
+  const last=st.inp[e][st.inp[e].length-1],row={...last,id:pre+k};st.inp[e].push(row);
+  for(const mk of['trans','tt_min','tt_max']){const mx=st.inp[mk];if(e==='dcs')mx[row.id]={...mx[last.id]};else for(const r in mx)mx[r][row.id]=mx[r][last.id]}changed();inputUI()}
+ if(b.dataset.del){const e=b.dataset.del,i=+b.dataset.i,id=st.inp[e][i].id;st.inp[e].splice(i,1);
+  for(const mk of['trans','tt_min','tt_max']){const mx=st.inp[mk];if(e==='dcs')delete mx[id];else for(const r in mx)delete mx[r][id]}changed();inputUI()}});
+$('reset').addEventListener('click',()=>{st.inp=clone(SAMPLE_IN);st.set={...DEF_SET};st.file=SAMPLE_FILE;save();sidebar();menu();render()});
+$('file').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;
+ try{if(!window.XLSX)throw new Error('the Excel reader is still loading, try again in a few seconds');const wb=XLSX.read(await f.arrayBuffer());st.inp=fromBook(wb);st.file=f.name;save();sidebar();menu();location.hash='input';render();
+  $('status').innerHTML=`Loaded <b>${esc(f.name)}</b>. Check the Input page, then press Run model.`}
+ catch(e){$('status').innerHTML=`<span class="bad">Could not read the file:</span>&nbsp;${esc(e.message)}`}ev.target.value=''});
+function fromBook(wb){const sh=n=>{const ws=wb.Sheets[n];if(!ws)throw new Error(`missing sheet ${n}`);return XLSX.utils.sheet_to_json(ws,{header:1,blankrows:false})};
+ const tab=n=>{const a=sh(n),h=a[0].map(x=>String(x??'').trim());return a.slice(1).filter(r=>r[0]!=null&&String(r[0]).trim()!=='').map(r=>{const o={_id:String(r[0]).trim()};h.forEach((k,i)=>{if(i)o[k]=r[i]});return o})};
+ const par={};tab('Params').forEach(r=>par[r._id]=+r.value);
+ const routes=wb.Sheets.Routes?sh('Routes')[0].length-1:null;
+ const mat=n=>{const o={};tab(n).forEach(r=>{o[r._id]={};for(const k in r)if(k!=='_id')o[r._id][k]=+r[k]});return o};
+ const req=(o,k)=>{if(o[k]===undefined||o[k]===null||o[k]==='')throw new Error(`missing column ${k}`);return +o[k]};
+ return{params:{T:par.period_length_hours,lam:par.lambda,Omega:par.Omega,epsilon:par.epsilon??1,K_setup:par.K_setup??par.setup_cost??st.inp.params.K_setup??2000,periods:par.num_periods??routes??6},
+  suppliers:tab('Suppliers').map(r=>({id:r._id,Sup:req(r,'Sup_m'),gamma_order:req(r,'gamma_order')})),
+  dcs:tab('DCs').map(r=>({id:r._id,Cap:req(r,'Cap_d'),gamma_invent:req(r,'gamma_invent_d'),J0:req(r,'J0_d')})),
+  customers:tab('Customers').map(r=>({id:r._id,n:req(r,'n_c'),alpha:req(r,'alpha_c'),gamma_invent:req(r,'gamma_invent_c'),gamma_down:req(r,'gamma_down_c'),I0:req(r,'I0_c')})),
+  trans:mat('Trans_Cost'),tt_min:mat('TT_min'),tt_max:mat('TT_max')}}
+
+/* ---------- engine worker ---------- */
+const PYV='https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
+const WSRC=`let py=null,boot=null;
+function load(){if(boot)return boot;boot=(async()=>{postMessage({t:'stage',s:'load',kw:{msg:'Loading the Python runtime'}});importScripts('${PYV}pyodide.js');py=await loadPyodide({indexURL:'${PYV}'});
+postMessage({t:'stage',s:'load',kw:{msg:'Loading numpy, scipy (HiGHS)'}});await py.loadPackage(['numpy','scipy'],{messageCallback:m=>postMessage({t:'log',msg:m})})})();return boot}
+onmessage=async e=>{try{await load();py.globals.set('ENGINE_SRC',e.data.src);py.globals.set('IN_JSON',e.data.inp);py.globals.set('SET_JSON',e.data.set);
+py.globals.set('js_report',(s,k)=>postMessage({t:'stage',s,kw:JSON.parse(k)}));const out=await py.runPythonAsync(e.data.drv);postMessage({t:'done',out})}
+catch(err){postMessage({t:'error',msg:String(err&&err.message||err)})}}`;
+const DRV=`import json, math, types
+mod = types.ModuleType("engine")
+exec(ENGINE_SRC, mod.__dict__)
+def _clean(o):
+    if isinstance(o, float): return o if math.isfinite(o) else None
+    if isinstance(o, dict): return {str(k): _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)): return [_clean(v) for v in o]
+    if hasattr(o, "item"): return _clean(o.item())
+    return o
+json.dumps(_clean(mod.run(json.loads(IN_JSON), json.loads(SET_JSON), lambda s, kw: js_report(s, json.dumps(_clean(kw))))))`;
+const STEPS=[['load','Load engine'],['phase1','Phase 1: (s, S) range'],['build','Build MILP'],['solve','Solve (HiGHS)'],['check','Check']];
+let worker=null,runT=null,t0=0,cur=null,solveAt=0,limit=0,logLines=[],loadMsg='';
+function bar(stage){cur=stage;const i=STEPS.findIndex(s=>s[0]===stage);
+ $('status').innerHTML=`<div class="steps">${STEPS.map((s,k)=>`<span class="${k<i?'done':k===i?'now':''}">${s[1]}</span>`).join('')}</div><div class="prog" role="progressbar" aria-label="Solve time used"><i id="pg"></i></div><span id="el"></span>`;tick()}
+function tick(){const el=$('el');if(!el)return;const s=(performance.now()-t0)/1000;
+ if(cur==='solve'){const u=(performance.now()-solveAt)/1000;el.textContent=`Solving: ${u.toFixed(0)} s / max ${limit.toFixed(0)} s · total ${s.toFixed(0)} s`;$('pg').style.width=Math.min(100,u/limit*100)+'%'}
+ else el.textContent=(cur==='load'?loadMsg:'')+` · ${s.toFixed(0)} s`}
+function startRun(){if(!validate()){location.hash='input';$('status').innerHTML='<span class="bad">Inputs are not valid.</span>&nbsp;See the errors on the Input page.';return}
+ $('run').disabled=true;$('stop').hidden=false;t0=performance.now();logLines=[];loadMsg='Starting';bar('load');
+ if(!worker){worker=new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})));worker.onmessage=onMsg;worker.onerror=e=>fail(e.message||'The engine stopped unexpectedly.')}
+ runT=setInterval(tick,500);
+ const set={...st.set,time_limit:Math.max(5,+st.set.time_limit||120),gap:Math.max(0,+st.set.gap||0)};
+ worker.postMessage({src:$('engine-src').textContent,inp:JSON.stringify(st.inp),set:JSON.stringify(set),drv:DRV});st.runKey=key();st.runFile=st.file}
+function onMsg(e){const m=e.data;
+ if(m.t==='log'){logLines.push(m.msg);return}
+ if(m.t==='stage'){if(m.s==='load'){loadMsg=m.kw.msg;bar('load');return}
+  if(m.s==='solve'){solveAt=performance.now();limit=m.kw.time_limit;logLines.push(`Model: ${m.kw.vars} variables (${m.kw.binaries} binary), ${m.kw.constraints} constraints`);bar('solve');return}
+  bar(m.s==='report'?'check':m.s);return}
+ if(m.t==='done'){done();let r;try{r=JSON.parse(m.out)}catch(x){fail('The engine returned unreadable output.');return}
+  r.meta.wall=(performance.now()-t0)/1000;r.meta.log=logLines.slice(-40);r.meta.ran=new Date().toLocaleString('en-GB');r.meta.file=st.runFile;
+  st.res=r;st.resKey=st.runKey;st.sample=false;save();
+  $('status').innerHTML=r.meta.objective==null?`<span class="bad">No solution found.</span>&nbsp;${esc(r.meta.status_text)} sau ${f2(r.meta.wall,0)} s.`:`<span class="ok">Xong.</span>&nbsp;${esc(r.meta.status_text)}, Z* = ${f0(r.meta.objective)}, ${f2(r.meta.wall,0)} s.`;
+  if(location.hash==='#results')route();else location.hash='results'}
+ if(m.t==='error')fail(m.msg)}
+function done(){clearInterval(runT);$('run').disabled=false;$('stop').hidden=true}
+function fail(msg){done();$('status').innerHTML=`<span class="bad">Run failed:</span>&nbsp;${esc(String(msg).split('\n').slice(-3).join(' '))}`;worker?.terminate();worker=null}
+$('run').addEventListener('click',startRun);
+$('stop').addEventListener('click',()=>{worker?.terminate();worker=null;done();$('status').textContent='Stopped. The results shown are still from the previous run.'});
+
+/* ---------- chart helpers ---------- */
+const W=720;
+function axes(h,t,b,l,mx,ticks=5,fmt=f0){let s='';for(let i=0;i<=ticks;i++){const v=mx*i/ticks,y=t+(h-t-b)*(1-i/ticks);s+=`<line x1="${l}" x2="${W-10}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${l-6}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`}return s}
+const nice=v=>{if(v<=0)return 1;const p=10**Math.floor(Math.log10(v)),n=v/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p};
+function stacked(labels,series,H=300){const l=56,t=14,b=34,mx=nice(Math.max(1,...labels.map((_,i)=>series.reduce((a,s)=>a+s.v[i],0)))*1.05),ih=H-t-b,sl=(W-10-l)/labels.length,bw=sl*.62;
+ let s=axes(H,t,b,l,mx,5,v=>v>=1e3?f0(v/1e3)+'k':f0(v));
+ labels.forEach((p,i)=>{let y=t+ih;series.forEach(se=>{const h=ih*se.v[i]/mx;if(h>0){y-=h;s+=`<rect x="${l+i*sl+(sl-bw)/2}" y="${y}" width="${bw}" height="${h}" fill="${se.c}"><title>${esc(p)} · ${se.n}: ${f0(se.v[i])}</title></rect>`}});s+=`<text x="${l+i*sl+sl/2}" y="${H-12}" text-anchor="middle">${esc(p)}</text>`});
+ return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cost by period">${s}</svg>`}
+function donut(parts,tot){const R=80,r=48,cx=100,cy=100;let a=-Math.PI/2,s='';parts.forEach(p=>{if(p.v<=0)return;const da=p.v/tot*Math.PI*2,a2=a+da,lg=da>Math.PI?1:0,P=(rr,aa)=>`${cx+rr*Math.cos(aa)} ${cy+rr*Math.sin(aa)}`;
+ s+=da>=Math.PI*2-1e-6?`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="${p.c}" stroke-width="${R-r}"/>`:`<path d="M${P(R,a)} A${R} ${R} 0 ${lg} 1 ${P(R,a2)} L${P(r,a2)} A${r} ${r} 0 ${lg} 0 ${P(r,a)}Z" fill="${p.c}"><title>${p.n}: ${f2(p.v/tot*100)}%</title></path>`;a=a2});
+ return `<svg viewBox="0 0 200 200" style="width:200px;max-width:100%;flex:none" role="img" aria-label="Cost mix">${s}</svg>`}
+
+/* ---------- results ---------- */
+const CK=[['order','Ordering (Z_order)','var(--b1)'],['transport','Transport (Z_trans)','var(--b2)'],['holding','Holding (Z_invent)','var(--r1)'],['downtime','Downtime (Z_down)','var(--r2)'],['setup','Setup (Z_setup)','var(--tl)']];
+const noRes=b=>{if(!st.res){$(b).innerHTML='<div class="empty">No results yet. Press <b>Run model</b>.</div>';return true}
+ if(st.res.meta.objective==null){$(b).innerHTML=`<div class="flag"><b>No solution found: ${esc(st.res.meta.status_text)}.</b><br>${esc(st.res.meta.message)}<br>Try a longer time limit, Home DC = nearest, or more DC capacity.</div>`;return true}return false};
+const runLine=()=>{const m=st.res.meta;return `<p class="note">${st.sample?'Pre-solved sample for the team data':'Run at '+esc(m.ran)} · file ${esc(m.file||SAMPLE_FILE)} · Home DC: ${esc(m.settings?.home_mode)} · DELTA ${esc(m.settings?.delta)}${stale()?'<span class="stale">Inputs changed since this run</span>':''}</p>`};
+function results(){if(noRes('reBody'))return;const r=st.res,m=r.meta,c=r.costs.components,Z=m.objective,P=r.sets.P,cu=r.customers;
+ const at=(cc,p)=>cu.find(x=>x.c===cc&&x.p===p);
+ let h=`<div class="kpis">${[['Total cost Z*',f0(Z)],['Status',esc(m.status_text)],['Solve time',f2(m.solve_time,1)+' s'],['Variables / constraints',`${f0(m.vars)} / ${f0(m.constraints)}`]].map(([a,b])=>`<div class="kpi"><span>${a}</span><b>${b}</b></div>`).join('')}</div>${runLine()}`;
+ if(m.status!==0&&m.gap!=null)h+=`<div class="flag">Solver stopped at the time limit with a gap of ${f2(m.gap*100)}%: the true optimum lies between ${f0(m.bound)} and ${f0(Z)}.</div>`;
+ if(r.check&&!r.check.passed)h+=`<div class="flag">The independent check found ${r.check.n_errors} violations. See the Log page.</div>`;
+ (r.warnings||[]).forEach(w=>h+=`<div class="flag">${esc(w)}</div>`);
+ h+=`<div class="two"><div><div class="tw"><table><thead><tr><th>Component</th><th>Value</th><th>Share %</th></tr></thead><tbody>${CK.map(k=>`<tr><td><span class="legend" style="display:inline"><i style="background:${k[2]}"></i></span>${k[1]}</td><td>${f0(c[k[0]])}</td><td>${f2(c[k[0]]/Z*100)}</td></tr>`).join('')}</tbody></table></div>
+ <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:16px">${donut(CK.map(k=>({n:k[1],v:c[k[0]],c:k[2]})),Z)}<div class="legend" style="flex-direction:column">${CK.map(k=>`<span><i style="background:${k[2]}"></i>${k[1]} · ${f2(c[k[0]]/Z*100)}%</span>`).join('')}</div></div></div>
+ <div><h4>Cost by period</h4><div class="legend">${CK.map(k=>`<span><i style="background:${k[2]}"></i>${k[1].split(' ')[0]}</span>`).join('')}</div>${stacked(P,CK.map(k=>({n:k[1],c:k[2],v:r.costs.periods.map(p=>p[k[0]])})))}</div></div>`;
+ const home=cc=>at(cc,P[0])?.home??'–';
+ h+=`<h3>Optimal (s, S) per customer</h3><div class="tw"><table><thead><tr><th>Customer</th><th class="l">Home DC</th><th>s*</th><th>S*</th><th>s range</th><th>S range</th><th>Z-F lo (s,S)</th><th>Z-F hi (s,S)</th><th># orders</th><th class="l">Note</th></tr></thead><tbody>${r.zf.map(z=>`<tr><td>${esc(z.c)}</td><td class="l">${esc(home(z.c))}</td><td>${z.s_opt}</td><td>${z.S_opt}</td><td>[${z.s_lb}, ${z.s_ub}]</td><td>[${z.S_lb}, ${z.S_ub}]</td><td>(${z.s_lo}, ${z.S_lo})</td><td>(${z.s_hi}, ${z.S_hi})</td><td>${z.orders}</td><td class="l">${z.s_at_bound||z.S_at_bound?'<span class="bad">at range edge</span>':'inside range'}</td></tr>`).join('')}</tbody></table></div>`;
+ if(r.zf.some(z=>z.s_at_bound||z.S_at_bound))h+=`<p class="note">"At range edge": the optimum may lie outside the range, try a larger DELTA.</p>`;
+ h+=`<h3>Route chosen per period</h3><p class="note">* = no order (route held) · (+Dx) = backup DC used · #2 = home DC exhausted</p>
+ <div class="tw"><table><thead><tr><th></th>${P.map(p=>`<th class="l">${esc(p)}</th>`).join('')}</tr></thead><tbody>${r.sets.C.map(cc=>`<tr><td>${esc(cc)}</td>${P.map(p=>{const x=at(cc,p);return `<td class="l">${esc(x.sup)}->${esc(x.dc)}${x.backup?` (+${esc(x.backup)})`:''}${x.Y?'':'*'}${x.rank>1?` <span class="note">#${x.rank}</span>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+ <details class="sec"><summary>Detail tables: customers / DCs / flows</summary><div>${detail(r)}</div></details>
+ <div class="tools"><button class="btn" id="csv" type="button">Copy results (CSV, paste into Excel)</button><span class="note" id="csvMsg"></span></div>`;
+ $('reBody').innerHTML=h;
+ $('csv').addEventListener('click',()=>{const k=['p','c','sup','dc','backup','home','L','I','Y','Q','Qp','Qb','N','K','W','Iend','s','S'];const t=[k.join(','),...cu.map(x=>k.map(q=>x[q]).join(','))].join('\n');
+  navigator.clipboard?.writeText(t).then(()=>$('csvMsg').textContent='Customer table copied.',()=>$('csvMsg').textContent='The browser blocked copying.')})}
+function detail(r){return `<h4>Customers</h4><div class="tw"><table><thead><tr><th>Period</th><th>Customer</th><th class="l">Route</th><th class="l">Backup</th><th>L (h)</th><th>I</th><th>s</th><th>S</th><th>Y</th><th>Q</th><th>Q primary</th><th>Q backup</th><th>Ñ</th><th>K</th><th>W</th><th>I'</th></tr></thead><tbody>${r.customers.map(x=>`<tr><td>${esc(x.p)}</td><td>${esc(x.c)}</td><td class="l">${esc(x.sup)}->${esc(x.dc)}</td><td class="l">${esc(x.backup||'-')}</td><td>${f0(x.L)}</td><td>${f0(x.I)}</td><td>${x.s}</td><td>${x.S}</td><td>${x.Y}</td><td>${f0(x.Q)}</td><td>${f0(x.Qp)}</td><td>${f0(x.Qb)}</td><td>${f0(x.N)}</td><td>${f0(x.K)}</td><td>${x.W}</td><td>${f0(x.Iend)}</td></tr>`).join('')}</tbody></table></div>
+ <h4>DC</h4>${dcTable(r)}<h4>Flows</h4>${flowTable(r,null)}`}
+function flowRows(r,p){const o=[];r.flows.filter(f=>p==null||f.p===p).forEach(f=>o.push({p:f.p,a:f.m,b:f.d,q:f.q,t:'M->D'}));
+ r.customers.filter(x=>p==null||x.p===p).forEach(x=>{if(x.Qp>1e-6)o.push({p:x.p,a:x.dc,b:x.c,q:x.Qp,t:'D->C primary'});if(x.Qb>1e-6)o.push({p:x.p,a:x.backup,b:x.c,q:x.Qb,t:'D->C backup'})});return o}
+const flowTable=(r,p)=>`<div class="tw"><table><thead><tr><th>Period</th><th class="l">From</th><th class="l">To</th><th>Qty</th><th class="l">Type</th></tr></thead><tbody>${flowRows(r,p).map(f=>`<tr><td>${esc(f.p)}</td><td class="l">${esc(f.a)}</td><td class="l">${esc(f.b)}</td><td>${f0(f.q)}</td><td class="l">${f.t}</td></tr>`).join('')}</tbody></table></div>`;
+const dcTable=r=>`<div class="tw"><table><thead><tr><th>Period</th><th class="l">DC</th><th>Cap</th><th>J</th><th>Inbound</th><th>Out primary</th><th>Out backup</th><th>J'</th><th>Fill (J+Inbound)</th></tr></thead><tbody>${r.dcs.map(x=>`<tr><td>${esc(x.p)}</td><td class="l">${esc(x.d)}</td><td>${f0(r.cap[x.d])}</td><td>${f0(x.J)}</td><td>${f0(x.inflow)}</td><td>${f0(x.out_p)}</td><td>${f0(x.out_b)}</td><td>${f0(x.Jend)}</td><td>${f0(x.J+x.inflow)}${x.exhausted?' <span class="bad">full</span>':''}</td></tr>`).join('')}</tbody></table></div>`;
+
+/* ---------- network ---------- */
+let netP=0;
+function network(){if(noRes('neBody'))return;const r=st.res,{M,D,C,P}=r.sets;if(netP>=P.length)netP=0;const p=P[netP],fl=flowRows(r,p);
+ const H=Math.max(M.length,D.length,C.length)*62+60,col=(n,i)=>40+(H-80)*(n===1?.5:i/(n-1)),pos={};
+ M.forEach((m,i)=>pos[m]=[90,col(M.length,i)]);D.forEach((d,i)=>pos[d]=[380,col(D.length,i)]);C.forEach((c,i)=>pos[c]=[640,col(C.length,i)]);
+ const mx=Math.max(1,...fl.map(f=>f.q)),wd=q=>1+q/mx*9;let s='';
+ fl.forEach(f=>{const[a,b]=[pos[f.a],pos[f.b]];if(!a||!b)return;const c=f.t==='M->D'?'var(--b1)':f.t==='D->C primary'?'var(--gr)':'var(--r1)';
+  s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${f.t==='D->C backup'?1.6:wd(f.q)}" ${f.t==='D->C backup'?'stroke-dasharray="7 5"':''} stroke-opacity=".9"><title>${esc(f.a)} → ${esc(f.b)}: ${f0(f.q)} (${f.t})</title></line>`});
+ M.forEach(m=>{const[x,y]=pos[m];s+=`<rect x="${x-17}" y="${y-17}" width="34" height="34" fill="var(--b1)"/><text class="n" x="${x}" y="${y+4}" text-anchor="middle">${esc(m)}</text>`});
+ D.forEach(d=>{const[x,y]=pos[d],row=r.dcs.find(z=>z.p===p&&z.d===d);s+=`<path d="M${x} ${y-21}L${x+21} ${y}L${x} ${y+21}L${x-21} ${y}Z" fill="var(--or)"/><text class="n" x="${x}" y="${y+4}" text-anchor="middle">${esc(d)}</text><text x="${x}" y="${y+36}" text-anchor="middle">${f0(row.J+row.inflow)}/${f0(r.cap[d])}${row.exhausted?' full':''}</text>`});
+ C.forEach(c=>{const[x,y]=pos[c];s+=`<circle cx="${x}" cy="${y}" r="17" fill="var(--tl)"/><text class="n" x="${x}" y="${y+4}" text-anchor="middle">${esc(c)}</text>`});
+ $('neBody').innerHTML=`${runLine()}<label for="netP">Period: <b style="color:var(--red)">${esc(p)}</b></label><input id="netP" type="range" min="0" max="${P.length-1}" step="1" value="${netP}" style="max-width:520px;display:block" aria-valuetext="${esc(p)}">
+ <h4>Flows in period ${esc(p)} (line width ∝ quantity)</h4><div class="legend"><span><i class="ln" style="background:var(--b1)"></i>M->D</span><span><i class="ln" style="background:var(--gr)"></i>D->C primary</span><span><i class="ln" style="background:var(--r1)"></i>D->C backup (dashed)</span><span>number under a DC = (stock + inbound) / capacity</span></div>
+ <div class="scroll"><svg class="ch" viewBox="0 0 ${W} ${H}" style="min-width:520px" role="img" aria-label="Flow diagram, period ${esc(p)}">${s}</svg></div>${flowTable(r,p)}`;
+ $('netP').addEventListener('input',e=>{netP=+e.target.value;network();$('netP').focus()})}
+
+/* ---------- inventory ---------- */
+let ivSel=null;
+function inventory(){if(noRes('ivBody'))return;const r=st.res,{C,P,D}=r.sets;if(!ivSel||ivSel.some(c=>!C.includes(c)))ivSel=C.slice(0,3);
+ let h=`${runLine()}<label>Customers</label><div class="chips" id="ivChips">${C.map(c=>`<button type="button" class="${ivSel.includes(c)?'on':''}" data-c="${esc(c)}" aria-pressed="${ivSel.includes(c)}">${esc(c)}</button>`).join('')}</div>
+ <div class="legend" style="margin-top:12px"><span><i style="background:var(--b2)"></i>Received Q</span><span><i style="background:var(--r1)"></i>Short K</span><span><i class="ln" style="background:var(--r1)"></i>Start stock I</span><span><i class="ln" style="background:var(--r2)"></i>End stock I'</span><span><i class="ln" style="background:var(--tl)"></i>Demand Ñ (dotted)</span><span><i class="ln" style="background:var(--gr)"></i>S*</span><span><i class="ln" style="background:var(--or)"></i>s*</span></div>`;
+ ivSel.forEach(c=>{const rows=r.customers.filter(x=>x.c===c);h+=`<h4>${esc(c)} · home DC ${esc(rows[0].home)}</h4>${invChart(rows,P)}`});
+ h+=`<h3>DC stock vs capacity</h3>${dcChart(r)}${dcTable(r)}`;
+ $('ivBody').innerHTML=h;
+ $('ivChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c;ivSel=ivSel.includes(c)?ivSel.filter(x=>x!==c):C.filter(x=>ivSel.includes(x)||x===c);inventory()})}
+function invChart(rows,P){const H=240,l=44,t=14,b=30,ih=H-t-b,s0=rows[0].s,S0=rows[0].S,mx=nice(Math.max(S0,...rows.map(x=>Math.max(x.Q,x.N,x.I,x.Iend,x.K)))*1.08),sl=(W-60-l)/P.length,y=v=>t+ih*(1-v/mx),cx=i=>l+i*sl+sl/2;
+ let s=axes(H,t,b,l,mx,4);
+ rows.forEach((x,i)=>{const bw=sl*.4;s+=`<rect x="${cx(i)-bw/2}" y="${y(x.Q)}" width="${bw}" height="${ih-(y(x.Q)-t)}" fill="var(--b2)"><title>${esc(x.p)} Received Q: ${f0(x.Q)}</title></rect>`;
+  if(x.K>0)s+=`<rect x="${cx(i)+bw/2+2}" y="${y(x.K)}" width="${bw/2}" height="${ih-(y(x.K)-t)}" fill="var(--r1)"><title>${esc(x.p)} Short K: ${f0(x.K)}</title></rect>`;
+  s+=`<text x="${cx(i)}" y="${H-10}" text-anchor="middle">${esc(x.p)}</text>`});
+ [[S0,'var(--gr)','S*'],[s0,'var(--or)','s*']].forEach(([v,c,n])=>s+=`<line x1="${l}" x2="${W-60}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="1.6" stroke-dasharray="8 5"/><text x="${W-56}" y="${y(v)+4}">${n}=${v}</text>`);
+ const line=(k,c,dash,lab)=>{const pts=rows.map((x,i)=>`${cx(i)},${y(x[k])}`).join(' ');return `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2" ${dash?'stroke-dasharray="3 4"':''}/>${dash?'':rows.map((x,i)=>`<circle cx="${cx(i)}" cy="${y(x[k])}" r="3.5" fill="${c}"><title>${esc(x.p)} ${lab}: ${f0(x[k])}</title></circle>`).join('')}`};
+ s+=line('N','var(--tl)',1,'Demand Ñ')+line('I','var(--r1)',0,'Start stock')+line('Iend','var(--r2)',0,'End stock');
+ return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Customer stock ${esc(rows[0].c)} by period">${s}</svg>`}
+function dcChart(r){const{D,P}=r.sets,H=260,l=48,t=14,b=30,ih=H-t-b,mx=nice(Math.max(...D.map(d=>r.cap[d]),...r.dcs.map(x=>x.J+x.inflow))*1.05),sl=(W-10-l)/P.length,bw=sl*.7/D.length,y=v=>t+ih*(1-v/mx),PAL=['var(--b1)','var(--or)','var(--tl)','var(--r1)','var(--b2)','var(--gr)'];
+ let s=axes(H,t,b,l,mx,4);
+ P.forEach((p,i)=>{D.forEach((d,k)=>{const x=r.dcs.find(z=>z.p===p&&z.d===d),u=x.J+x.inflow,x0=l+i*sl+sl*.15+k*bw;
+  s+=`<rect x="${x0}" y="${y(u)}" width="${bw*.9}" height="${ih-(y(u)-t)}" fill="${PAL[k%PAL.length]}"><title>${esc(p)} ${esc(d)}: ${f0(u)} / ${f0(r.cap[d])}</title></rect><line x1="${x0-1}" x2="${x0+bw*.9+1}" y1="${y(r.cap[d])}" y2="${y(r.cap[d])}" stroke="var(--ink)" stroke-width="2"/>`});
+  s+=`<text x="${l+i*sl+sl/2}" y="${H-10}" text-anchor="middle">${esc(p)}</text>`});
+ return `<div class="legend">${D.map((d,k)=>`<span><i style="background:${PAL[k%PAL.length]}"></i>${esc(d)} stock + inbound</span>`).join('')}<span><i class="ln" style="background:var(--ink)"></i>capacity</span></div><svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="DC capacity use by period">${s}</svg>`}
+
+/* ---------- log ---------- */
+function logv(){const b='lgBody';if(!st.res){$(b).innerHTML='<div class="empty">No run yet.</div>';return}const r=st.res,m=r.meta,s=m.settings||{};
+ $(b).innerHTML=`${runLine()}<div class="two"><div><h4>Solver</h4><div class="tw"><table><tbody>${[['Status',esc(m.status_text)],['Solver message',esc(m.message)],['Z*',f0(m.objective)],['Best bound',f0(m.bound)],['Gap',m.gap==null?'–':f2(m.gap*100)+'%'],['Solve time',f2(m.solve_time,1)+' s'],['Total time',m.wall?f2(m.wall,1)+' s':'–'],['Variables',`${f0(m.vars)} (${f0(m.binaries)} binary)`],['Constraints',f0(m.constraints)],['Home DC',esc(s.home_mode)],['Time limit',esc(s.time_limit)+' s'],['MIP gap',esc(s.gap)],['DELTA',esc(s.delta)],['Z-F demand model',esc(s.zf_demand)],['Seed',esc(s.seed)]].map(([a,v])=>`<tr><td>${a}</td><td style="white-space:normal">${v}</td></tr>`).join('')}</tbody></table></div></div>
+ <div><h4>Independent check (Cell 5)</h4>${!r.check?'<p class="note">No solution to check.</p>':r.check.passed?`<p class="ok">PASS: every balance, capacity, route and (T, s, S) rule holds; the recomputed objective ${r.check.obj_diff<1e-6?'matches exactly':'differs by '+r.check.obj_diff.toExponential(1)}.</p>`:`<p class="bad">${r.check.n_errors} violations:</p><ul>${r.check.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`}
+ ${(r.warnings||[]).map(w=>`<div class="flag">${esc(w)}</div>`).join('')}
+ <h4>Ñ in period 1 by route (N1)</h4><div class="tw"><table><thead><tr>${Object.keys(r.n1[0]).map(k=>`<th>${esc(k==='c'?'Customer':k.replace('_','->'))}</th>`).join('')}</tr></thead><tbody>${r.n1.map(x=>`<tr>${Object.values(x).map(v=>`<td>${esc(typeof v==='number'?f0(v):v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div></div>
+ <h4>Phase 1: Zheng-Federgruen</h4><div class="tw"><table><thead><tr><th>Customer</th><th>L_min</th><th>L_max</th><th>h_min</th><th>h_max</th><th>y* lo / hi</th><th>(s,S) lo</th><th>(s,S) hi</th><th>c* lo</th><th>c* hi</th><th>s range</th><th>S range</th></tr></thead><tbody>${r.zf.map(z=>`<tr><td>${esc(z.c)}</td><td>${f0(z.L_min)}</td><td>${f0(z.L_max)}</td><td>${f0(z.h_min)}</td><td>${f0(z.h_max)}</td><td>${z.ystar_lo} / ${z.ystar_hi}</td><td>(${z.s_lo}, ${z.S_lo})</td><td>(${z.s_hi}, ${z.S_hi})</td><td>${f2(z.c_lo,1)}</td><td>${f2(z.c_hi,1)}</td><td>[${z.s_lb}, ${z.s_ub}]</td><td>[${z.S_lb}, ${z.S_ub}]</td></tr>`).join('')}</tbody></table></div>
+ ${m.log?.length?`<details class="sec"><summary>Engine messages</summary><div><pre style="font-size:13px">${esc(m.log.join('\n'))}</pre></div></details>`:''}`}
+
+window.claude?.hot?.snapshot?.(()=>({inp:st.inp,set:st.set,res:st.res,resKey:st.resKey,sample:st.sample,file:st.file}));
+const start=d=>{if(d&&d.inp)Object.assign(st,d);sidebar();route()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
