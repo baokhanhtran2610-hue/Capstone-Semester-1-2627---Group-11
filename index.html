@@ -925,7 +925,7 @@ function onMsg(e){const m=e.data;
  if(m.t==='done'){done();let r;try{r=JSON.parse(m.out)}catch(x){fail('The engine returned unreadable output.');return}
   r.meta.wall=(performance.now()-t0)/1000;r.meta.log=logLines.slice(-40);r.meta.ran=new Date().toLocaleString('en-GB');r.meta.file=st.runFile;
   st.res=r;st.resKey=st.runKey;st.sample=false;save();
-  $('status').innerHTML=r.meta.objective==null?`<span class="bad">No solution found.</span>&nbsp;${esc(r.meta.status_text)} sau ${f2(r.meta.wall,0)} s.`:`<span class="ok">Xong.</span>&nbsp;${esc(r.meta.status_text)}, Z* = ${f0(r.meta.objective)}, ${f2(r.meta.wall,0)} s.`;
+  $('status').innerHTML=r.meta.objective==null?`<span class="bad">No solution found.</span>&nbsp;${esc(r.meta.status_text)} after ${f2(r.meta.wall,0)} s.`:`<span class="ok">Done.</span>&nbsp;${esc(r.meta.status_text)}, Z* = ${f0(r.meta.objective)}, ${f2(r.meta.wall,0)} s.`;
   if(location.hash==='#results')route();else location.hash='results'}
  if(m.t==='error')fail(m.msg)}
 function done(){clearInterval(runT);$('run').disabled=false;$('stop').hidden=true}
